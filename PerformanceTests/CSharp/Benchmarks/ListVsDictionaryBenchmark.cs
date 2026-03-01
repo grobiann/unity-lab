@@ -1,105 +1,72 @@
 using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Engines;
+using BenchmarkDotNet.Jobs;
 using BenchmarkDotNet.Order;
 
 /// <summary>
 /// List<T> vs Dictionary<TKey,TValue> 성능 비교
 ///
-/// 비교 항목:
-///   1. Add     - 요소 추가
-///   2. Lookup  - 요소 탐색/조회
-///   3. Iterate - 전체 순회
+/// 시나리오: N개의 Entity 컬렉션에서 Id로 특정 객체를 찾아 반환
+///   - List       : 전체를 순회하며 Id 비교 → O(n)
+///   - Dictionary : Id를 키로 해시 조회    → O(1)
 /// </summary>
+[SimpleJob(RunStrategy.ColdStart, warmupCount: 1, iterationCount: 3)]
 [MemoryDiagnoser]
 [Orderer(SummaryOrderPolicy.FastestToSlowest)]
 [RankColumn]
-[GroupBenchmarksBy(BenchmarkDotNet.Configs.BenchmarkLogicalGroupRule.ByCategory)]
-[CategoriesColumn]
 public class ListVsDictionaryBenchmark
 {
-    [Params(100, 1_000, 10_000)]
+    public class Entity
+    {
+        public int Id { get; init; }
+        public int Value { get; init; }
+    }
+
+    [Params(1, 5, 10, 100, 1_000)]
     public int N;
 
-    private List<int> _list = null!;
-    private Dictionary<int, int> _dict = null!;
+    private List<Entity> _list = null!;
+    private Dictionary<int, Entity> _dict = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        _list = new List<int>(N);
-        _dict = new Dictionary<int, int>(N);
+        _list = new List<Entity>(N);
+        _dict = new Dictionary<int, Entity>(N);
 
         for (int i = 0; i < N; i++)
         {
-            _list.Add(i);
-            _dict[i] = i;
+            var entity = new Entity { Id = i, Value = i * 2 };
+            _list.Add(entity);
+            _dict[i] = entity;
         }
     }
 
-    // ─────────────────────────────────────────────
-    // 1. Add
-    // ─────────────────────────────────────────────
-
-    [BenchmarkCategory("Add"), Benchmark(Baseline = true)]
-    public List<int> List_Add()
+    // Id로 Entity를 찾아 반환 - 0~N-1 전체 Id 순회하여 평균 탐색 비용 측정
+    [Benchmark(Baseline = true)]
+    public Entity? List_FindById()
     {
-        var list = new List<int>(N);
+        Entity? result = null;
         for (int i = 0; i < N; i++)
-            list.Add(i);
-        return list;
+        {
+            for (int j = 0; j < _list.Count; j++)
+            {
+                if (_list[j].Id == i)
+                {
+                    result = _list[j];
+                    break;
+                }
+            }
+        }
+        return result;
     }
 
-    [BenchmarkCategory("Add"), Benchmark]
-    public Dictionary<int, int> Dictionary_Add()
+    [Benchmark]
+    public Entity? Dictionary_FindById()
     {
-        var dict = new Dictionary<int, int>(N);
+        Entity? result = null;
         for (int i = 0; i < N; i++)
-            dict[i] = i;
-        return dict;
-    }
-
-    // ─────────────────────────────────────────────
-    // 2. Lookup
-    //    List.Contains 는 O(n) 선형 탐색
-    //    Dictionary.TryGetValue 는 O(1) 해시 조회
-    // ─────────────────────────────────────────────
-
-    [BenchmarkCategory("Lookup"), Benchmark(Baseline = true)]
-    public bool List_Contains()
-    {
-        bool found = false;
-        for (int i = 0; i < N; i++)
-            found = _list.Contains(i);
-        return found;
-    }
-
-    [BenchmarkCategory("Lookup"), Benchmark]
-    public bool Dictionary_TryGetValue()
-    {
-        bool found = false;
-        for (int i = 0; i < N; i++)
-            found = _dict.TryGetValue(i, out _);
-        return found;
-    }
-
-    // ─────────────────────────────────────────────
-    // 3. Iterate
-    // ─────────────────────────────────────────────
-
-    [BenchmarkCategory("Iterate"), Benchmark(Baseline = true)]
-    public int List_Iterate()
-    {
-        int sum = 0;
-        foreach (var item in _list)
-            sum += item;
-        return sum;
-    }
-
-    [BenchmarkCategory("Iterate"), Benchmark]
-    public int Dictionary_Iterate()
-    {
-        int sum = 0;
-        foreach (var kvp in _dict)
-            sum += kvp.Value;
-        return sum;
+            _dict.TryGetValue(i, out result);
+        return result;
     }
 }

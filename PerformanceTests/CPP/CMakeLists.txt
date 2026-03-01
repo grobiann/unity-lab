@@ -13,13 +13,14 @@ endif()
 find_package(benchmark REQUIRED)
 
 add_executable(CppBenchmarks
+    main.cpp
     benchmarks/list_vs_map_benchmark.cpp
 )
 
+# benchmark_main 은 제거 - 커스텀 main() 을 main.cpp 에서 직접 제공
 target_link_libraries(CppBenchmarks
     PRIVATE
     benchmark::benchmark
-    benchmark::benchmark_main
 )
 
 # 컴파일러별 최적화 플래그

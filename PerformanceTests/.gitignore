@@ -1,0 +1,9 @@
+# C++ CMake 빌드 산출물
+CPP/build/
+
+# C# 빌드 산출물
+CSharp/bin/
+CSharp/obj/
+
+# BenchmarkDotNet 결과물
+CSharp/BenchmarkDotNet.Artifacts/

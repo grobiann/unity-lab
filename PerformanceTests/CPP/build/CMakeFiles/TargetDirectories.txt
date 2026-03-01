@@ -1,3 +1,0 @@
-/Users/jinseok/projects/unity-lab/PerformanceTests/CPP/build/CMakeFiles/CppBenchmarks.dir
-/Users/jinseok/projects/unity-lab/PerformanceTests/CPP/build/CMakeFiles/edit_cache.dir
-/Users/jinseok/projects/unity-lab/PerformanceTests/CPP/build/CMakeFiles/rebuild_cache.dir

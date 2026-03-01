@@ -2,5 +2,5 @@
 set -e
 cd "$(dirname "$0")/CSharp"
 
-echo "=== C# BenchmarkDotNet: List vs Dictionary ==="
-dotnet run -c Release
+echo "=== C# Performance Benchmarks ==="
+dotnet run -c Release -- "$@"

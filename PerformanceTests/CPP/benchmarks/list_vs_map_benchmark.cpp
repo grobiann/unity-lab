@@ -1,88 +1,62 @@
 #include <benchmark/benchmark.h>
 
 #include <algorithm>
-#include <numeric>
 #include <unordered_map>
 #include <vector>
 
 /*
- * vector<int>  vs  unordered_map<int,int> 성능 비교
+ * std::vector<Entity>  vs  std::unordered_map<int,Entity> 성능 비교
  *
  * C# 대응:
- *   std::vector<int>              ≈  List<int>
- *   std::unordered_map<int,int>   ≈  Dictionary<int,int>
+ *   std::vector<Entity>              ≈  List<Entity>
+ *   std::unordered_map<int,Entity>   ≈  Dictionary<int,Entity>
  *
- * 비교 항목:
- *   1. Add/Insert  - 요소 추가
- *   2. Find/Lookup - 요소 탐색 (vector 는 O(n), unordered_map 은 O(1))
- *   3. Iterate     - 전체 순회
+ * 시나리오: N개의 Entity 컬렉션에서 id로 특정 객체를 찾아 반환
+ *   - vector        : 전체를 순회하며 id 비교 → O(n)
+ *   - unordered_map : id를 키로 해시 조회    → O(1)
+ *
+ * → SPEC.md 참조
  */
 
+struct Entity
+{
+    int id;
+    int value;
+};
+
 // ─────────────────────────────────────────────────────────
-// 1. Add / Insert
+// Id로 Entity 검색
+//    vector        : std::find_if → O(n) 선형 탐색
+//    unordered_map : find         → O(1) 해시 조회
 // ─────────────────────────────────────────────────────────
 
-static void BM_Vector_PushBack(benchmark::State& state)
+// Id로 Entity를 찾아 반환 - 0~N-1 전체 Id 순회하여 평균 탐색 비용 측정
+static void ListVsMap_Vector_FindById(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
-    for (auto _ : state)
-    {
-        std::vector<int> vec;
-        vec.reserve(N);
-        for (int i = 0; i < N; ++i)
-            vec.push_back(i);
-        benchmark::DoNotOptimize(vec.data());
-        benchmark::ClobberMemory();
-    }
-}
-BENCHMARK(BM_Vector_PushBack)->Arg(100)->Arg(1'000)->Arg(10'000);
-
-static void BM_UnorderedMap_Insert(benchmark::State& state)
-{
-    const int N = static_cast<int>(state.range(0));
-    for (auto _ : state)
-    {
-        std::unordered_map<int, int> map;
-        map.reserve(N);
-        for (int i = 0; i < N; ++i)
-            map[i] = i;
-        benchmark::DoNotOptimize(map);
-        benchmark::ClobberMemory();
-    }
-}
-BENCHMARK(BM_UnorderedMap_Insert)->Arg(100)->Arg(1'000)->Arg(10'000);
-
-// ─────────────────────────────────────────────────────────
-// 2. Find / Lookup
-//    vector  : std::find  → O(n) 선형 탐색
-//    unordered_map : find → O(1) 해시 조회
-// ─────────────────────────────────────────────────────────
-
-static void BM_Vector_LinearFind(benchmark::State& state)
-{
-    const int N = static_cast<int>(state.range(0));
-    std::vector<int> vec(N);
-    std::iota(vec.begin(), vec.end(), 0);
+    std::vector<Entity> vec;
+    vec.reserve(N);
+    for (int i = 0; i < N; ++i)
+        vec.push_back({i, i * 2});
 
     for (auto _ : state)
     {
         for (int i = 0; i < N; ++i)
         {
-            auto it = std::find(vec.begin(), vec.end(), i);
+            auto it = std::find_if(vec.begin(), vec.end(),
+                                   [i](const Entity& e) { return e.id == i; });
             benchmark::DoNotOptimize(it);
         }
     }
-    state.SetComplexityN(N);
 }
-BENCHMARK(BM_Vector_LinearFind)->Arg(100)->Arg(1'000)->Arg(10'000)->Complexity();
 
-static void BM_UnorderedMap_Find(benchmark::State& state)
+static void ListVsMap_Map_FindById(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
-    std::unordered_map<int, int> map;
+    std::unordered_map<int, Entity> map;
     map.reserve(N);
     for (int i = 0; i < N; ++i)
-        map[i] = i;
+        map[i] = {i, i * 2};
 
     for (auto _ : state)
     {
@@ -92,44 +66,16 @@ static void BM_UnorderedMap_Find(benchmark::State& state)
             benchmark::DoNotOptimize(it);
         }
     }
-    state.SetComplexityN(N);
 }
-BENCHMARK(BM_UnorderedMap_Find)->Arg(100)->Arg(1'000)->Arg(10'000)->Complexity();
 
-// ─────────────────────────────────────────────────────────
-// 3. Iterate
-// ─────────────────────────────────────────────────────────
-
-static void BM_Vector_Iterate(benchmark::State& state)
-{
-    const int N = static_cast<int>(state.range(0));
-    std::vector<int> vec(N);
-    std::iota(vec.begin(), vec.end(), 0);
-
-    for (auto _ : state)
-    {
-        int sum = 0;
-        for (const auto& val : vec)
-            sum += val;
-        benchmark::DoNotOptimize(sum);
-    }
-}
-BENCHMARK(BM_Vector_Iterate)->Arg(100)->Arg(1'000)->Arg(10'000);
-
-static void BM_UnorderedMap_Iterate(benchmark::State& state)
-{
-    const int N = static_cast<int>(state.range(0));
-    std::unordered_map<int, int> map;
-    map.reserve(N);
-    for (int i = 0; i < N; ++i)
-        map[i] = i;
-
-    for (auto _ : state)
-    {
-        int sum = 0;
-        for (const auto& [key, val] : map)
-            sum += val;
-        benchmark::DoNotOptimize(sum);
-    }
-}
-BENCHMARK(BM_UnorderedMap_Iterate)->Arg(100)->Arg(1'000)->Arg(10'000);
+// N값별로 Vector/Map 쌍을 번갈아 등록 → 출력 시 같은 N끼리 나란히 표시
+BENCHMARK(ListVsMap_Vector_FindById)->Arg(1);
+BENCHMARK(ListVsMap_Map_FindById)   ->Arg(1);
+BENCHMARK(ListVsMap_Vector_FindById)->Arg(5);
+BENCHMARK(ListVsMap_Map_FindById)   ->Arg(5);
+BENCHMARK(ListVsMap_Vector_FindById)->Arg(10);
+BENCHMARK(ListVsMap_Map_FindById)   ->Arg(10);
+BENCHMARK(ListVsMap_Vector_FindById)->Arg(100);
+BENCHMARK(ListVsMap_Map_FindById)   ->Arg(100);
+BENCHMARK(ListVsMap_Vector_FindById)->Arg(1000);
+BENCHMARK(ListVsMap_Map_FindById)   ->Arg(1000);

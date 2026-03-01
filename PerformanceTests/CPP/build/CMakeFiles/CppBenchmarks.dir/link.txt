@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG -arch arm64 -Wl,-search_paths_first -Wl,-headerpad_max_install_names CMakeFiles/CppBenchmarks.dir/benchmarks/list_vs_map_benchmark.cpp.o -o CppBenchmarks  /opt/homebrew/lib/libbenchmark.a /opt/homebrew/lib/libbenchmark_main.a /opt/homebrew/lib/libbenchmark.a
