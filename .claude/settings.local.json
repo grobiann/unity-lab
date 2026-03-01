@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dotnet --version)",
+      "Bash(python \"/c/Projects/unity-lab/.agents/skills/skill-creator/scripts/init_skill.py\" benchmark-sync --path \"/c/Projects/unity-lab/.agents/skills/\")",
+      "Bash(PYTHONUTF8=1 python \"/c/Projects/unity-lab/.agents/skills/skill-creator/scripts/init_skill.py\" benchmark-sync --path \"/c/Projects/unity-lab/.agents/skills/\")",
+      "Bash(PYTHONUTF8=1 python \"/c/Projects/unity-lab/.agents/skills/skill-creator/scripts/package_skill.py\" \"/c/Projects/unity-lab/.agents/skills/benchmark-sync\")",
+      "Bash(pip install pyyaml -q)"
+    ]
+  }
+}

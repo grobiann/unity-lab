@@ -8,7 +8,7 @@ set EXE_MINGW=%BUILD_DIR%\CppBenchmarks.exe
 
 if not exist "%EXE_MSVC%" if not exist "%EXE_MINGW%" (
     echo === Building C++ project... ===
-    cmake -S "%SCRIPT_DIR%CPP" -B "%BUILD_DIR%" -DCMAKE_BUILD_TYPE=Release
+    cmake -S "%SCRIPT_DIR%CPP" -B "%BUILD_DIR%" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
     cmake --build "%BUILD_DIR%" --config Release -j %NUMBER_OF_PROCESSORS%
     if errorlevel 1 (
         echo Build failed.
@@ -23,3 +23,5 @@ if exist "%EXE_MSVC%" (
 ) else (
     "%EXE_MINGW%" --benchmark_format=console
 )
+
+pause

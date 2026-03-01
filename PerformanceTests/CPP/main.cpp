@@ -38,7 +38,7 @@ struct Suite
 };
 
 static const Suite kSuites[] = {
-    {"Vector vs UnorderedMap (FindById)", "ListVsMap"},
+    {"Vector vs UnorderedMap vs BinarySearch (FindById)", "FindById_"},
 };
 
 static const int kSuiteCount = static_cast<int>(sizeof(kSuites) / sizeof(kSuites[0]));
