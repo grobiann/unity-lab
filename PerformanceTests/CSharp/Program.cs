@@ -3,7 +3,7 @@ using BenchmarkDotNet.Running;
 // 벤치마크 목록 - 새 벤치마크 추가 시 여기에만 등록하면 됨
 var benchmarks = new (string Name, Type Type)[]
 {
-    ("List vs Dictionary (FindById)", typeof(ListVsDictionaryBenchmark)),
+    ("List vs Dictionary (FindById + Container Memory)", typeof(ListVsDictionaryBenchmark)),
 };
 
 int choice;
