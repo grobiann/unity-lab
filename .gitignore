@@ -5,6 +5,9 @@
 .utmp/
 /[Ll]ibrary/
 /[Tt]emp/
+# Unity 프로젝트가 하위 폴더에 있을 경우 (e.g. unity-lab-client/)
+[Ll]ibrary/
+[Tt]emp/
 /[Oo]bj/
 /[Bb]uild/
 /[Bb]uilds/
