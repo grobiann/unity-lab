@@ -1,30 +1,36 @@
 #include <benchmark/benchmark.h>
 
 #include <algorithm>
-#include <cstdio>
+#include <climits>
 #include <random>
-#include <string>
 #include <unordered_map>
 #include <vector>
 
 /*
- * std::vector vs std::unordered_map vs BinarySearch 성능 비교
+ * std::vector vs std::unordered_map vs BinarySearch performance comparison
  *
- * C# 대응:
- *   std::vector (linear search)      ≈  List<Entity>               O(n)
- *   std::unordered_map               ≈  Dictionary<int,Entity>     O(1)
- *   sorted vector + std::lower_bound ≈  SortedArray+BinarySearch   O(log n)
+ * C# equivalent:
+ *   std::vector (linear search)      ≈  Entity[]               Array_FindById             O(n)
+ *   std::unordered_map               ≈  Dictionary<int,Entity>  Dictionary_FindById        O(1)
+ *   sorted vector + std::lower_bound ≈  SortedArray             BinarySearch_FindById      O(log n)
  *
- * [FindById] int 키 탐색
- * [FindById_String] string 키 탐색 (5자리 제로패딩, ex: "00010")
- *   → int 키 vs string 키의 해시/비교 비용 차이를 동일 조건에서 측정
- *   EntityStr 을 별도 사용: Entity(int) 에 string 필드 추가 시
- *   struct 크기가 커져 기존 FindById 캐시 특성이 변질되기 때문
+ * [FindById] int key search
+ *   state.range(0) : data structure size (C# [Params(5,10,100,500)])
+ *   K              : iteration count inside function (C# const int N = 1000)
  *
- * ※ C++ 전용 제외 항목 (C#에는 존재):
- *   - std::map (SortedList 대응) — 레드-블랙 트리 오버헤드로 실용성 낮아 제외
- *   - Memory 카테고리 — C++은 힙 할당량 자동 측정이 불가능해 제외
+ * Data generation: std::mt19937 + std::random_device  (C# new Random() equivalent)
+ * Search keys    : pre-cached during setup           (C# _searchKeys[] equivalent)
+ *
+ * Optimization: pointer-based access (eliminates index calculation)
+ *   - searchKeys[i] → pointer increment (++ptr)
+ *   - vec[i] → pointer dereference (*ptr)
+ *   Result: array index calculation overhead eliminated
+ *
+ * NOTE: C++-only exclusions (not in C#):
+ *   - Memory category — excluded as C++ cannot auto-measure heap allocations
  */
+
+static constexpr int K = 1000;  // Iteration count inside function (C# const int N = 1000)
 
 struct Entity
 {
@@ -32,194 +38,165 @@ struct Entity
     int value;
 };
 
-struct EntityStr
-{
-    std::string sid;  // 5자리 제로패딩 문자열 ID (ex: "00010")
-    int value;
-};
-
-// 탐색 키를 Fisher-Yates 셔플 (seed 42 고정 → 재현성 유지)
-// 순차 접근 시 발생하는 Branch Prediction / 캐시 편향 / DCE 위험 제거
-static std::vector<int> make_shuffled_keys(int N)
-{
-    std::vector<int> keys(N);
-    for (int i = 0; i < N; ++i) keys[i] = i * 10;
-    std::mt19937 rng(42);
-    std::shuffle(keys.begin(), keys.end(), rng);
-    return keys;
-}
-
-// string 탐색 키 셔플 (동일 seed 42 → int 키와 접근 패턴 동일, 공정 비교)
-static std::vector<std::string> make_shuffled_string_keys(int N)
-{
-    std::vector<std::string> keys(N);
-    char buf[16];
-    for (int i = 0; i < N; ++i)
-    {
-        std::snprintf(buf, sizeof(buf), "%05d", i * 10);
-        keys[i] = buf;
-    }
-    std::mt19937 rng(42);
-    std::shuffle(keys.begin(), keys.end(), rng);
-    return keys;
-}
-
 // ─────────────────────────────────────────────────────────
-// FindById: int 키 탐색 속도 비교
-//   셔플된 키 순서로 N회 탐색 → 평균 탐색 비용 측정
+// FindById: int key lookup speed comparison
+//   Generate random data, then K searches with pre-cached keys
+//   Pointer-based access eliminates array index calculation overhead
 // ─────────────────────────────────────────────────────────
 
-// C# List_FindById  →  O(n) 선형 탐색
+// C# Array_FindById  →  O(n) linear search
 static void FindById_Vector_Linear(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
+
+    std::mt19937 rng(std::random_device{}());
+    std::uniform_int_distribution<int> dist(0, INT_MAX);
+
     std::vector<Entity> vec;
     vec.reserve(N);
     for (int i = 0; i < N; ++i)
-        vec.push_back({i * 10, i * 2});
+        vec.push_back({dist(rng), dist(rng)});
 
-    const auto keys = make_shuffled_keys(N);
+    // Pre-cache search keys: extract ids from random indices in vec (C# _searchKeys equivalent)
+    std::mt19937 srng(std::random_device{}());
+    std::uniform_int_distribution<int> idx(0, N - 1);
+    std::vector<int> searchKeys(K);
+    for (int i = 0; i < K; ++i)
+        searchKeys[i] = vec[idx(srng)].id;
+
+    // Pointer cache: pre-calculated before benchmark loop
+    const int* search_keys_ptr = searchKeys.data();
+    const int* search_keys_end = search_keys_ptr + K;
+    const Entity* vec_ptr = vec.data();
+    const Entity* vec_end = vec_ptr + vec.size();
 
     for (auto _ : state)
-        for (int i = 0; i < N; ++i)
+    {
+        // Iterate search keys with pointer
+        for (const int* key_ptr = search_keys_ptr; key_ptr != search_keys_end; ++key_ptr)
         {
-            const int key = keys[i];
-            auto it = std::find_if(vec.begin(), vec.end(),
-                                   [key](const Entity& e) { return e.id == key; });
-            benchmark::DoNotOptimize(it);
+            const int key = *key_ptr;
+
+            // Iterate vector with pointer (no index calculation)
+            for (const Entity* elem_ptr = vec_ptr; elem_ptr != vec_end; ++elem_ptr)
+            {
+                if (elem_ptr->id == key)
+                {
+                    benchmark::DoNotOptimize(elem_ptr);
+                    break;
+                }
+            }
         }
+    }
 }
 
-// C# Dictionary_FindById  →  O(1) 해시 조회
+// C# Dictionary_FindById  →  O(1) hash lookup
 static void FindById_UnorderedMap(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
-    std::unordered_map<int, Entity> map;
-    map.reserve(N);
-    for (int i = 0; i < N; ++i)
-        map[i * 10] = {i * 10, i * 2};
 
-    const auto keys = make_shuffled_keys(N);
+    std::mt19937 rng(std::random_device{}());
+    std::uniform_int_distribution<int> dist(0, INT_MAX);
 
-    for (auto _ : state)
-        for (int i = 0; i < N; ++i)
-        {
-            auto it = map.find(keys[i]);
-            benchmark::DoNotOptimize(it);
-        }
-}
-
-// C# SortedArray_BinarySearch_FindById  →  O(log n) 이진 탐색
-static void FindById_SortedVector_BinarySearch(benchmark::State& state)
-{
-    const int N = static_cast<int>(state.range(0));
     std::vector<Entity> vec;
     vec.reserve(N);
     for (int i = 0; i < N; ++i)
-        vec.push_back({i * 10, i * 2});  // id 순서대로 삽입 → 이미 정렬된 상태
+        vec.push_back({dist(rng), dist(rng)});
 
-    const auto keys = make_shuffled_keys(N);
-
-    for (auto _ : state)
-        for (int i = 0; i < N; ++i)
-        {
-            const int key = keys[i];
-            auto it = std::lower_bound(vec.begin(), vec.end(), key,
-                                       [](const Entity& e, int val) { return e.id < val; });
-            benchmark::DoNotOptimize(it);
-        }
-}
-
-// ─────────────────────────────────────────────────────────
-// FindById_String: string 키 탐색 속도 비교
-//   키 타입만 string으로 변경, 나머지 조건 동일
-//   동일 seed(42) 셔플 → int 키 결과와 직접 비교 가능
-//   EntityStr 별도 사용 (Entity struct 크기 오염 방지)
-// ─────────────────────────────────────────────────────────
-
-// C# List_FindByStringId  →  O(n) 선형 탐색 (string 비교)
-static void FindById_Vector_Linear_String(benchmark::State& state)
-{
-    const int N = static_cast<int>(state.range(0));
-    std::vector<EntityStr> vec;
-    vec.reserve(N);
-    char buf[16];
-    for (int i = 0; i < N; ++i)
-    {
-        std::snprintf(buf, sizeof(buf), "%05d", i * 10);
-        vec.push_back({buf, i * 2});
-    }
-
-    const auto keys = make_shuffled_string_keys(N);
-
-    for (auto _ : state)
-        for (int i = 0; i < N; ++i)
-        {
-            const auto& key = keys[i];
-            auto it = std::find_if(vec.begin(), vec.end(),
-                                   [&key](const EntityStr& e) { return e.sid == key; });
-            benchmark::DoNotOptimize(it);
-        }
-}
-
-// C# Dictionary_FindByStringId  →  O(1) 해시 조회 (string 해시)
-static void FindById_UnorderedMap_String(benchmark::State& state)
-{
-    const int N = static_cast<int>(state.range(0));
-    std::unordered_map<std::string, EntityStr> map;
+    std::unordered_map<int, Entity> map;
     map.reserve(N);
-    char buf[16];
-    for (int i = 0; i < N; ++i)
-    {
-        std::snprintf(buf, sizeof(buf), "%05d", i * 10);
-        map[buf] = {buf, i * 2};
-    }
+    for (const auto& e : vec)
+        map[e.id] = e;
 
-    const auto keys = make_shuffled_string_keys(N);
+    std::mt19937 srng(std::random_device{}());
+    std::uniform_int_distribution<int> idx(0, N - 1);
+    std::vector<int> searchKeys(K);
+    for (int i = 0; i < K; ++i)
+        searchKeys[i] = vec[idx(srng)].id;
+
+    // Pointer cache
+    const int* search_keys_ptr = searchKeys.data();
+    const int* search_keys_end = search_keys_ptr + K;
 
     for (auto _ : state)
-        for (int i = 0; i < N; ++i)
+    {
+        // Iterate search keys with pointer
+        for (const int* key_ptr = search_keys_ptr; key_ptr != search_keys_end; ++key_ptr)
         {
-            auto it = map.find(keys[i]);
+            auto it = map.find(*key_ptr);
             benchmark::DoNotOptimize(it);
         }
+    }
 }
 
-// C# SortedArray_BinarySearch_FindByStringId  →  O(log n) 이진 탐색 (string 비교)
-static void FindById_SortedVector_BinarySearch_String(benchmark::State& state)
+// C# SortedArray_BinarySearch_FindById  →  O(log n) binary search
+static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
-    std::vector<EntityStr> vec;
-    vec.reserve(N);
-    char buf[16];
-    for (int i = 0; i < N; ++i)
-    {
-        std::snprintf(buf, sizeof(buf), "%05d", i * 10);
-        vec.push_back({buf, i * 2});  // sid 제로패딩 → 삽입 순서 = 사전 순서
-    }
 
-    const auto keys = make_shuffled_string_keys(N);
+    std::mt19937 rng(std::random_device{}());
+    std::uniform_int_distribution<int> dist(0, INT_MAX);
+
+    std::vector<Entity> vec;
+    vec.reserve(N);
+    for (int i = 0; i < N; ++i)
+        vec.push_back({dist(rng), dist(rng)});
+
+    std::vector<Entity> sorted_vec = vec;
+    std::sort(sorted_vec.begin(), sorted_vec.end(),
+              [](const Entity& a, const Entity& b) { return a.id < b.id; });
+
+    std::mt19937 srng(std::random_device{}());
+    std::uniform_int_distribution<int> idx(0, N - 1);
+    std::vector<int> searchKeys(K);
+    for (int i = 0; i < K; ++i)
+        searchKeys[i] = vec[idx(srng)].id;
+
+    // Pointer cache
+    const int* search_keys_ptr = searchKeys.data();
+    const int* search_keys_end = search_keys_ptr + K;
+    const Entity* sorted_vec_ptr = sorted_vec.data();
+    const Entity* sorted_vec_end = sorted_vec_ptr + sorted_vec.size();
 
     for (auto _ : state)
-        for (int i = 0; i < N; ++i)
+    {
+        // Iterate search keys with pointer
+        for (const int* key_ptr = search_keys_ptr; key_ptr != search_keys_end; ++key_ptr)
         {
-            const auto& key = keys[i];
-            auto it = std::lower_bound(vec.begin(), vec.end(), key,
-                                       [](const EntityStr& e, const std::string& val) { return e.sid < val; });
-            benchmark::DoNotOptimize(it);
+            const int key = *key_ptr;
+
+            // Pointer-based binary search
+            const Entity* lo = sorted_vec_ptr;
+            const Entity* hi = sorted_vec_end - 1;
+
+            while (lo <= hi)
+            {
+                const Entity* mid = lo + (hi - lo) / 2;
+                if (mid->id == key)
+                {
+                    benchmark::DoNotOptimize(mid);
+                    break;
+                }
+                else if (mid->id < key)
+                {
+                    lo = mid + 1;
+                }
+                else
+                {
+                    hi = mid - 1;
+                }
+            }
         }
+    }
 }
 
-// N값별로 같은 N의 모든 자료구조를 번갈아 등록 → 출력 시 같은 N끼리 나란히 표시
+// Register all data structures for each N value alternately -> same N values appear side-by-side in output
 #define REGISTER_N(N)                                                        \
-    BENCHMARK(FindById_Vector_Linear)                  ->Arg(N);            \
-    BENCHMARK(FindById_UnorderedMap)                   ->Arg(N);            \
-    BENCHMARK(FindById_SortedVector_BinarySearch)      ->Arg(N);            \
-    BENCHMARK(FindById_Vector_Linear_String)           ->Arg(N);            \
-    BENCHMARK(FindById_UnorderedMap_String)            ->Arg(N);            \
-    BENCHMARK(FindById_SortedVector_BinarySearch_String)->Arg(N);
+    BENCHMARK(FindById_Vector_Linear)             ->Arg(N);                  \
+    BENCHMARK(FindById_UnorderedMap)              ->Arg(N);                  \
+    BENCHMARK(FindById_SortedVector_BinarySearch) ->Arg(N);
 
 REGISTER_N(5)
 REGISTER_N(10)
 REGISTER_N(100)
-REGISTER_N(1000)
+REGISTER_N(500)

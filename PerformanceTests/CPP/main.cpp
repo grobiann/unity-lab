@@ -4,8 +4,13 @@
 #include <string>
 #include <vector>
 
-// N값이 바뀔 때마다 빈 줄을 삽입하는 커스텀 리포터
-// 같은 N끼리 묶어서 보여주므로 비교하기 편함
+// Windows: Console UTF-8 setup
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+// Custom reporter: inserts blank line when N value changes
+// Groups same N values for easier comparison
 class GroupedConsoleReporter : public benchmark::ConsoleReporter
 {
 public:
@@ -13,7 +18,7 @@ public:
     {
         if (!reports.empty())
         {
-            // 이름 형식: "FuncName/N" → '/' 뒤를 N으로 추출
+            // Name format: "FuncName/N" -> extract N after '/'
             const std::string name = reports[0].benchmark_name();
             const auto pos = name.rfind('/');
             const std::string n_str = (pos != std::string::npos) ? name.substr(pos + 1) : "";
@@ -29,8 +34,8 @@ private:
     std::string last_n_;
 };
 
-// 벤치마크 스위트 목록 - 새 스위트 추가 시 여기에만 등록하면 됨
-// filter: Google Benchmark --benchmark_filter 에 넘길 정규식 (함수명 prefix)
+// List of benchmark suites - register new suites here only
+// filter: regex pattern to pass to Google Benchmark --benchmark_filter (function name prefix)
 struct Suite
 {
     const char* name;
@@ -38,59 +43,100 @@ struct Suite
 };
 
 static const Suite kSuites[] = {
-    {"Vector vs UnorderedMap vs BinarySearch (FindById)", "FindById_"},
+    {"FindById (int key) : Array / UnorderedMap / BinarySearch lookup speed", "FindById_"},
 };
 
 static const int kSuiteCount = static_cast<int>(sizeof(kSuites) / sizeof(kSuites[0]));
 
 int main(int argc, char** argv)
 {
-    // 첫 번째 비플래그 인자를 선택 번호로 해석, 나머지는 benchmark 에 넘김
-    int choice = -1;
-    std::vector<char*> bm_argv;
-    bm_argv.push_back(argv[0]);
+    // Windows: Set console code page to UTF-8
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+
+    // Parse first non-flag argument as choice number, pass rest to benchmark
+    int arg_choice = -1;
+    std::vector<char*> bm_base_argv;
+    bm_base_argv.push_back(argv[0]);
 
     for (int i = 1; i < argc; ++i)
     {
         std::string arg(argv[i]);
-        if (choice == -1 && !arg.empty() && arg[0] != '-')
+        if (arg_choice == -1 && !arg.empty() && arg[0] != '-')
         {
-            try { choice = std::stoi(arg); } catch (...) {}
+            try { arg_choice = std::stoi(arg); } catch (...) {}
         }
         else
         {
-            bm_argv.push_back(argv[i]);
+            bm_base_argv.push_back(argv[i]);
         }
     }
 
-    if (choice == -1)
+    // Run first benchmark with command-line argument, then enter interactive loop
+    if (arg_choice >= 1 && arg_choice <= kSuiteCount)
     {
-        std::cout << "=== C++ Performance Benchmarks ===\n\n";
+        std::cout << "\n>>> " << kSuites[arg_choice - 1].name << "\n\n";
+
+        std::string filter_arg = std::string("--benchmark_filter=") + kSuites[arg_choice - 1].filter;
+        std::vector<char*> bm_argv = bm_base_argv;
+        bm_argv.push_back(filter_arg.data());
+
+        int bm_argc = static_cast<int>(bm_argv.size());
+        benchmark::Initialize(&bm_argc, bm_argv.data());
+        if (benchmark::ReportUnrecognizedArguments(bm_argc, bm_argv.data()))
+            return 1;
+
+        GroupedConsoleReporter reporter;
+        benchmark::RunSpecifiedBenchmarks(&reporter);
+        benchmark::Shutdown();
+
+        // After command-line argument execution, enter interactive loop
+    }
+
+    // Interactive loop: exit on 0 input
+    while (true)
+    {
+        std::cout << "\n=== C++ Performance Benchmarks ===\n\n";
         for (int i = 0; i < kSuiteCount; ++i)
             std::cout << "  " << (i + 1) << ". " << kSuites[i].name << "\n";
-        std::cout << "\n번호를 입력하세요: ";
-        std::cin >> choice;
+        std::cout << "  0. Exit\n";
+        std::cout << "\nEnter choice: ";
+
+        int choice;
+        if (!(std::cin >> choice))
+        {
+            std::cin.clear();
+            std::cin.ignore(1024, '\n');
+            std::cout << "Invalid input.\n";
+            continue;
+        }
+
+        if (choice == 0)
+            break;
+
+        if (choice < 1 || choice > kSuiteCount)
+        {
+            std::cout << "Invalid choice. Enter a value between 1 and " << kSuiteCount << ".\n";
+            continue;
+        }
+
+        std::cout << "\n>>> " << kSuites[choice - 1].name << "\n\n";
+
+        // Inject filter to run only selected suite
+        std::string filter_arg = std::string("--benchmark_filter=") + kSuites[choice - 1].filter;
+        std::vector<char*> bm_argv = bm_base_argv;
+        bm_argv.push_back(filter_arg.data());
+
+        int bm_argc = static_cast<int>(bm_argv.size());
+        benchmark::Initialize(&bm_argc, bm_argv.data());
+        if (benchmark::ReportUnrecognizedArguments(bm_argc, bm_argv.data()))
+            return 1;
+
+        GroupedConsoleReporter reporter;
+        benchmark::RunSpecifiedBenchmarks(&reporter);
+        benchmark::Shutdown();
     }
 
-    if (choice < 1 || choice > kSuiteCount)
-    {
-        std::cerr << "유효하지 않은 번호입니다. 1~" << kSuiteCount << " 사이의 값을 입력하세요.\n";
-        return 1;
-    }
-
-    std::cout << "\n>>> " << kSuites[choice - 1].name << "\n\n";
-
-    // 선택한 스위트만 실행되도록 필터 주입
-    std::string filter_arg = std::string("--benchmark_filter=") + kSuites[choice - 1].filter;
-    bm_argv.push_back(filter_arg.data());
-
-    int bm_argc = static_cast<int>(bm_argv.size());
-    benchmark::Initialize(&bm_argc, bm_argv.data());
-    if (benchmark::ReportUnrecognizedArguments(bm_argc, bm_argv.data()))
-        return 1;
-
-    GroupedConsoleReporter reporter;
-    benchmark::RunSpecifiedBenchmarks(&reporter);
-    benchmark::Shutdown();
     return 0;
 }
