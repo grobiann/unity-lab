@@ -44,11 +44,14 @@ struct Entity
 //   Pointer-based access eliminates array index calculation overhead
 // -----------------------------------------------------------
 
-// C# Array_FindById  →  O(n) linear search
-static void FindById_Vector_Linear(benchmark::State& state)
-{
-    const int N = static_cast<int>(state.range(0));
+// Common setup: generates vector of entities and search keys
+struct SetupData {
+    std::vector<Entity> vec;
+    std::vector<int> searchKeys;
+};
 
+static SetupData CommonSetup(int N)
+{
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> dist(0, INT_MAX);
 
@@ -63,6 +66,16 @@ static void FindById_Vector_Linear(benchmark::State& state)
     std::vector<int> searchKeys(K);
     for (int i = 0; i < K; ++i)
         searchKeys[i] = vec[idx(srng)].id;
+
+    return {vec, searchKeys};
+}
+
+// C# Array_FindById  →  O(n) linear search
+static void FindById_Vector_Linear(benchmark::State& state)
+{
+    const int N = static_cast<int>(state.range(0));
+
+    auto [vec, searchKeys] = CommonSetup(N);
 
     // Pointer cache: pre-calculated before benchmark loop
     const int* search_keys_ptr = searchKeys.data();
@@ -95,24 +108,12 @@ static void FindById_UnorderedMap(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
 
-    std::mt19937 rng(std::random_device{}());
-    std::uniform_int_distribution<int> dist(0, INT_MAX);
-
-    std::vector<Entity> vec;
-    vec.reserve(N);
-    for (int i = 0; i < N; ++i)
-        vec.push_back({dist(rng), dist(rng)});
+    auto [vec, searchKeys] = CommonSetup(N);
 
     std::unordered_map<int, Entity> map;
     map.reserve(N);
     for (const auto& e : vec)
         map[e.id] = e;
-
-    std::mt19937 srng(std::random_device{}());
-    std::uniform_int_distribution<int> idx(0, N - 1);
-    std::vector<int> searchKeys(K);
-    for (int i = 0; i < K; ++i)
-        searchKeys[i] = vec[idx(srng)].id;
 
     // Pointer cache
     const int* search_keys_ptr = searchKeys.data();
@@ -134,23 +135,11 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
 
-    std::mt19937 rng(std::random_device{}());
-    std::uniform_int_distribution<int> dist(0, INT_MAX);
-
-    std::vector<Entity> vec;
-    vec.reserve(N);
-    for (int i = 0; i < N; ++i)
-        vec.push_back({dist(rng), dist(rng)});
+    auto [vec, searchKeys] = CommonSetup(N);
 
     std::vector<Entity> sorted_vec = vec;
     std::sort(sorted_vec.begin(), sorted_vec.end(),
               [](const Entity& a, const Entity& b) { return a.id < b.id; });
-
-    std::mt19937 srng(std::random_device{}());
-    std::uniform_int_distribution<int> idx(0, N - 1);
-    std::vector<int> searchKeys(K);
-    for (int i = 0; i < K; ++i)
-        searchKeys[i] = vec[idx(srng)].id;
 
     // Pointer cache
     const int* search_keys_ptr = searchKeys.data();
@@ -197,8 +186,13 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
     BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(N)->MinTime(1.0);
 
 REGISTER_N(10)
+
 REGISTER_N(50)
+
 REGISTER_N(100)
+
 REGISTER_N(1000)
+
 REGISTER_N(5000)
+
 REGISTER_N(10000)
