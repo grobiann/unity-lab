@@ -41,24 +41,6 @@ public int ElementCount { get; set; }  // 원소 개수
 
 ---
 
-## 🔄 C++ 동기화
-
-### 대응 파일
-```
-C#                                C++
-ListVsDictionaryBenchmark.cs ←→ list_vs_map_benchmark.cpp
-ContainerMemoryBenchmark.cs  ←→ (TODO)
-```
-
-### 변수명 통일
-| 역할 | C# | C++ |
-|------|----|----|
-| 데이터 구조 크기 | `Size` [Params] | `Size` (state.range(0)) |
-| 반복 횟수 | `const int N` | `const int N` |
-| 검색 키 배열 | `int[] searchKeys` | `vector<int> searchKeys` |
-
----
-
 ## 📊 실행 방법
 
 ### C# 벤치마크 실행
@@ -67,28 +49,13 @@ cd PerformanceTests/CSharp
 dotnet run -c Release -- --job short
 ```
 
-### C++ 벤치마크 실행
-```bash
-cd PerformanceTests/CPP
-mkdir build && cd build
-cmake -DCMAKE_BUILD_TYPE=Release ..
-cmake --build .
-./benchmark 1  # 또는 대화형 모드
-```
-
 ---
 
-## 🎯 주요 최적화 기법
+## 🎯 최적화 기법
 
-### C# 성능 최적화
 - **포인터 고정**: `fixed (Entity* ptr = array)`
 - **구조체 사용**: `struct Entity` (참조 vs 값 타입)
 - **메모리 풀**: 할당 회피
-
-### C++ 성능 최적화
-- **포인터 기반 접근**: 배열 인덱싱 오버헤드 제거
-- **데이터 캐시**: Setup 단계에서 검색 키 사전 계산
-- **Iterations(1)**: Google Benchmark 중복 반복 제거
 
 ---
 
@@ -131,7 +98,7 @@ int[] searchKeys = Enumerable.Range(0, N)
 
 ---
 
-## 📝 추가 벤치마크 추가 시
+## 📝 새 벤치마크 추가 시
 
 1. **C# 작성** (`PerformanceTests/CSharp/Benchmarks/`)
 2. **BenchmarkSuiteAttribute 적용**
@@ -139,8 +106,7 @@ int[] searchKeys = Enumerable.Range(0, N)
    [BenchmarkSuite("My Benchmark")]
    public class MyBenchmark { ... }
    ```
-3. **C++ 동기화** (`PerformanceTests/CPP/benchmarks/`)
-4. **이 README 업데이트**
+3. **이 README 업데이트**
 
 ---
 
