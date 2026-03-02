@@ -191,26 +191,14 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 }
 
 // Register all data structures for each N value alternately -> same N values appear side-by-side in output
-BENCHMARK(FindById_Vector_Linear)->Arg(10)->MinTime(1.0);
-BENCHMARK(FindById_UnorderedMap)->Arg(10)->MinTime(1.0);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(10)->MinTime(1.0);
+#define REGISTER_N(N)                                                              \
+    BENCHMARK(FindById_Vector_Linear)->Arg(N)->MinTime(1.0);                     \
+    BENCHMARK(FindById_UnorderedMap)->Arg(N)->MinTime(1.0);                      \
+    BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(N)->MinTime(1.0);
 
-BENCHMARK(FindById_Vector_Linear)->Arg(50)->MinTime(1.0);
-BENCHMARK(FindById_UnorderedMap)->Arg(50)->MinTime(1.0);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(50)->MinTime(1.0);
-
-BENCHMARK(FindById_Vector_Linear)->Arg(100)->MinTime(1.0);
-BENCHMARK(FindById_UnorderedMap)->Arg(100)->MinTime(1.0);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(100)->MinTime(1.0);
-
-BENCHMARK(FindById_Vector_Linear)->Arg(1000)->MinTime(1.0);
-BENCHMARK(FindById_UnorderedMap)->Arg(1000)->MinTime(1.0);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(1000)->MinTime(1.0);
-
-BENCHMARK(FindById_Vector_Linear)->Arg(5000)->MinTime(1.0);
-BENCHMARK(FindById_UnorderedMap)->Arg(5000)->MinTime(1.0);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(5000)->MinTime(1.0);
-
-BENCHMARK(FindById_Vector_Linear)->Arg(10000)->MinTime(1.0);
-BENCHMARK(FindById_UnorderedMap)->Arg(10000)->MinTime(1.0);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(10000)->MinTime(1.0);
+REGISTER_N(10)
+REGISTER_N(50)
+REGISTER_N(100)
+REGISTER_N(1000)
+REGISTER_N(5000)
+REGISTER_N(10000)
