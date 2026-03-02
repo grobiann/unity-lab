@@ -47,6 +47,9 @@ struct Entity
 // C# Array_FindById  →  O(n) linear search
 static void FindById_Vector_Linear(benchmark::State& state)
 {
+    // Pause timing during setup
+    state.PauseTiming();
+
     const int N = static_cast<int>(state.range(0));
 
     std::mt19937 rng(std::random_device{}());
@@ -69,6 +72,9 @@ static void FindById_Vector_Linear(benchmark::State& state)
     const int* search_keys_end = search_keys_ptr + K;
     const Entity* vec_ptr = vec.data();
     const Entity* vec_end = vec_ptr + vec.size();
+
+    // Resume timing for actual benchmark
+    state.ResumeTiming();
 
     for (auto _ : state)
     {
@@ -93,6 +99,9 @@ static void FindById_Vector_Linear(benchmark::State& state)
 // C# Dictionary_FindById  →  O(1) hash lookup
 static void FindById_UnorderedMap(benchmark::State& state)
 {
+    // Pause timing during setup
+    state.PauseTiming();
+
     const int N = static_cast<int>(state.range(0));
 
     std::mt19937 rng(std::random_device{}());
@@ -118,6 +127,9 @@ static void FindById_UnorderedMap(benchmark::State& state)
     const int* search_keys_ptr = searchKeys.data();
     const int* search_keys_end = search_keys_ptr + K;
 
+    // Resume timing for actual benchmark
+    state.ResumeTiming();
+
     for (auto _ : state)
     {
         // Iterate search keys with pointer
@@ -132,6 +144,9 @@ static void FindById_UnorderedMap(benchmark::State& state)
 // C# SortedArray_BinarySearch_FindById  →  O(log n) binary search
 static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 {
+    // Pause timing during setup
+    state.PauseTiming();
+
     const int N = static_cast<int>(state.range(0));
 
     std::mt19937 rng(std::random_device{}());
@@ -157,6 +172,9 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
     const int* search_keys_end = search_keys_ptr + K;
     const Entity* sorted_vec_ptr = sorted_vec.data();
     const Entity* sorted_vec_end = sorted_vec_ptr + sorted_vec.size();
+
+    // Resume timing for actual benchmark
+    state.ResumeTiming();
 
     for (auto _ : state)
     {
