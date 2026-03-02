@@ -30,7 +30,7 @@
  *   - Memory category — excluded as C++ cannot auto-measure heap allocations
  */
 
-static constexpr int K = 1000000;  // Iteration count inside function (C# const int N = 1000)
+static constexpr int K = 100000;  // Iteration count inside function (C# const int N = 1000)
 
 struct Entity
 {
@@ -191,26 +191,26 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 }
 
 // Register all data structures for each N value alternately -> same N values appear side-by-side in output
-BENCHMARK(FindById_Vector_Linear)->Arg(10);
-BENCHMARK(FindById_UnorderedMap)->Arg(10);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(10);
+BENCHMARK(FindById_Vector_Linear)->Arg(10)->MinTime(1.0);
+BENCHMARK(FindById_UnorderedMap)->Arg(10)->MinTime(1.0);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(10)->MinTime(1.0);
 
-BENCHMARK(FindById_Vector_Linear)->Arg(50);
-BENCHMARK(FindById_UnorderedMap)->Arg(50);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(50);
+BENCHMARK(FindById_Vector_Linear)->Arg(50)->MinTime(1.0);
+BENCHMARK(FindById_UnorderedMap)->Arg(50)->MinTime(1.0);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(50)->MinTime(1.0);
 
-BENCHMARK(FindById_Vector_Linear)->Arg(100);
-BENCHMARK(FindById_UnorderedMap)->Arg(100);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(100);
+BENCHMARK(FindById_Vector_Linear)->Arg(100)->MinTime(1.0);
+BENCHMARK(FindById_UnorderedMap)->Arg(100)->MinTime(1.0);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(100)->MinTime(1.0);
 
-BENCHMARK(FindById_Vector_Linear)->Arg(1000);
-BENCHMARK(FindById_UnorderedMap)->Arg(1000);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(1000);
+BENCHMARK(FindById_Vector_Linear)->Arg(1000)->MinTime(1.0);
+BENCHMARK(FindById_UnorderedMap)->Arg(1000)->MinTime(1.0);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(1000)->MinTime(1.0);
 
-BENCHMARK(FindById_Vector_Linear)->Arg(5000);
-BENCHMARK(FindById_UnorderedMap)->Arg(5000);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(5000);
+BENCHMARK(FindById_Vector_Linear)->Arg(5000)->MinTime(1.0);
+BENCHMARK(FindById_UnorderedMap)->Arg(5000)->MinTime(1.0);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(5000)->MinTime(1.0);
 
-BENCHMARK(FindById_Vector_Linear)->Arg(10000);
-BENCHMARK(FindById_UnorderedMap)->Arg(10000);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(10000);
+BENCHMARK(FindById_Vector_Linear)->Arg(10000)->MinTime(1.0);
+BENCHMARK(FindById_UnorderedMap)->Arg(10000)->MinTime(1.0);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(10000)->MinTime(1.0);
