@@ -30,7 +30,7 @@
  *   - Memory category — excluded as C++ cannot auto-measure heap allocations
  */
 
-static constexpr int K = 1000;  // Iteration count inside function (C# const int N = 1000)
+static constexpr int K = 10000;  // Iteration count inside function (C# const int N = 1000)
 
 struct Entity
 {
@@ -48,6 +48,9 @@ struct Entity
 static void FindById_Vector_Linear(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
+
+    // Pause timing for setup
+    state.PauseTiming();
 
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> dist(0, INT_MAX);
@@ -69,6 +72,9 @@ static void FindById_Vector_Linear(benchmark::State& state)
     const int* search_keys_end = search_keys_ptr + K;
     const Entity* vec_ptr = vec.data();
     const Entity* vec_end = vec_ptr + vec.size();
+
+    // Resume timing for actual benchmark
+    state.ResumeTiming();
 
     for (auto _ : state)
     {
@@ -95,6 +101,9 @@ static void FindById_UnorderedMap(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
 
+    // Pause timing for setup
+    state.PauseTiming();
+
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> dist(0, INT_MAX);
 
@@ -118,6 +127,9 @@ static void FindById_UnorderedMap(benchmark::State& state)
     const int* search_keys_ptr = searchKeys.data();
     const int* search_keys_end = search_keys_ptr + K;
 
+    // Resume timing for actual benchmark
+    state.ResumeTiming();
+
     for (auto _ : state)
     {
         // Iterate search keys with pointer
@@ -133,6 +145,9 @@ static void FindById_UnorderedMap(benchmark::State& state)
 static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
+
+    // Pause timing for setup
+    state.PauseTiming();
 
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> dist(0, INT_MAX);
@@ -157,6 +172,9 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
     const int* search_keys_end = search_keys_ptr + K;
     const Entity* sorted_vec_ptr = sorted_vec.data();
     const Entity* sorted_vec_end = sorted_vec_ptr + sorted_vec.size();
+
+    // Resume timing for actual benchmark
+    state.ResumeTiming();
 
     for (auto _ : state)
     {
@@ -196,6 +214,8 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
     BENCHMARK(FindById_UnorderedMap)              ->Arg(N);                  \
     BENCHMARK(FindById_SortedVector_BinarySearch) ->Arg(N);
 
+REGISTER_N(1)
+REGISTER_N(3)
 REGISTER_N(5)
 REGISTER_N(10)
 REGISTER_N(100)
