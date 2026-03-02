@@ -38,11 +38,11 @@ struct Entity
     int value;
 };
 
-// ─────────────────────────────────────────────────────────
+// -----------------------------------------------------------
 // FindById: int key lookup speed comparison
 //   Generate random data, then K searches with pre-cached keys
 //   Pointer-based access eliminates array index calculation overhead
-// ─────────────────────────────────────────────────────────
+// -----------------------------------------------------------
 
 // C# Array_FindById  →  O(n) linear search
 static void FindById_Vector_Linear(benchmark::State& state)
