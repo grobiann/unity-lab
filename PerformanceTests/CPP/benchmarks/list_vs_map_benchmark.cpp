@@ -38,14 +38,6 @@ struct Entity
     int value;
 };
 
-// Benchmark fixture for proper setup/teardown handling
-class FindByIdFixture : public benchmark::Fixture
-{
-public:
-    void SetUp(const benchmark::State& state) override { }
-    void TearDown(const benchmark::State& state) override { }
-};
-
 // -----------------------------------------------------------
 // FindById: int key lookup speed comparison
 //   Generate random data, then K searches with pre-cached keys
@@ -53,7 +45,7 @@ public:
 // -----------------------------------------------------------
 
 // C# Array_FindById  →  O(n) linear search
-BENCHMARK_F(FindByIdFixture, FindById_Vector_Linear)(benchmark::State& state)
+static void FindById_Vector_Linear(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
 
@@ -99,7 +91,7 @@ BENCHMARK_F(FindByIdFixture, FindById_Vector_Linear)(benchmark::State& state)
 }
 
 // C# Dictionary_FindById  →  O(1) hash lookup
-BENCHMARK_F(FindByIdFixture, FindById_UnorderedMap)(benchmark::State& state)
+static void FindById_UnorderedMap(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
 
@@ -138,7 +130,7 @@ BENCHMARK_F(FindByIdFixture, FindById_UnorderedMap)(benchmark::State& state)
 }
 
 // C# SortedArray_BinarySearch_FindById  →  O(log n) binary search
-BENCHMARK_F(FindByIdFixture, FindById_SortedVector_BinarySearch)(benchmark::State& state)
+static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
 
@@ -199,14 +191,26 @@ BENCHMARK_F(FindByIdFixture, FindById_SortedVector_BinarySearch)(benchmark::Stat
 }
 
 // Register all data structures for each N value alternately -> same N values appear side-by-side in output
-#define REGISTER_N(N)                                                              \
-    BENCHMARK_REGISTER_F(FindByIdFixture, FindById_Vector_Linear)->Arg(N);       \
-    BENCHMARK_REGISTER_F(FindByIdFixture, FindById_UnorderedMap)->Arg(N);        \
-    BENCHMARK_REGISTER_F(FindByIdFixture, FindById_SortedVector_BinarySearch)->Arg(N);
+BENCHMARK(FindById_Vector_Linear)->Arg(1);
+BENCHMARK(FindById_UnorderedMap)->Arg(1);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(1);
 
-REGISTER_N(1)
-REGISTER_N(3)
-REGISTER_N(5)
-REGISTER_N(10)
-REGISTER_N(100)
-REGISTER_N(500)
+BENCHMARK(FindById_Vector_Linear)->Arg(3);
+BENCHMARK(FindById_UnorderedMap)->Arg(3);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(3);
+
+BENCHMARK(FindById_Vector_Linear)->Arg(5);
+BENCHMARK(FindById_UnorderedMap)->Arg(5);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(5);
+
+BENCHMARK(FindById_Vector_Linear)->Arg(10);
+BENCHMARK(FindById_UnorderedMap)->Arg(10);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(10);
+
+BENCHMARK(FindById_Vector_Linear)->Arg(100);
+BENCHMARK(FindById_UnorderedMap)->Arg(100);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(100);
+
+BENCHMARK(FindById_Vector_Linear)->Arg(500);
+BENCHMARK(FindById_UnorderedMap)->Arg(500);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(500);
