@@ -30,7 +30,7 @@
  *   - Memory category — excluded as C++ cannot auto-measure heap allocations
  */
 
-static constexpr int K = 10000;  // Iteration count inside function (C# const int N = 1000)
+static constexpr int K = 1000000;  // Iteration count inside function (C# const int N = 1000)
 
 struct Entity
 {
@@ -47,9 +47,6 @@ struct Entity
 // C# Array_FindById  →  O(n) linear search
 static void FindById_Vector_Linear(benchmark::State& state)
 {
-    // Pause timing during setup
-    state.PauseTiming();
-
     const int N = static_cast<int>(state.range(0));
 
     std::mt19937 rng(std::random_device{}());
@@ -72,9 +69,6 @@ static void FindById_Vector_Linear(benchmark::State& state)
     const int* search_keys_end = search_keys_ptr + K;
     const Entity* vec_ptr = vec.data();
     const Entity* vec_end = vec_ptr + vec.size();
-
-    // Resume timing for actual benchmark
-    state.ResumeTiming();
 
     for (auto _ : state)
     {
@@ -99,9 +93,6 @@ static void FindById_Vector_Linear(benchmark::State& state)
 // C# Dictionary_FindById  →  O(1) hash lookup
 static void FindById_UnorderedMap(benchmark::State& state)
 {
-    // Pause timing during setup
-    state.PauseTiming();
-
     const int N = static_cast<int>(state.range(0));
 
     std::mt19937 rng(std::random_device{}());
@@ -127,9 +118,6 @@ static void FindById_UnorderedMap(benchmark::State& state)
     const int* search_keys_ptr = searchKeys.data();
     const int* search_keys_end = search_keys_ptr + K;
 
-    // Resume timing for actual benchmark
-    state.ResumeTiming();
-
     for (auto _ : state)
     {
         // Iterate search keys with pointer
@@ -144,9 +132,6 @@ static void FindById_UnorderedMap(benchmark::State& state)
 // C# SortedArray_BinarySearch_FindById  →  O(log n) binary search
 static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 {
-    // Pause timing during setup
-    state.PauseTiming();
-
     const int N = static_cast<int>(state.range(0));
 
     std::mt19937 rng(std::random_device{}());
@@ -172,9 +157,6 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
     const int* search_keys_end = search_keys_ptr + K;
     const Entity* sorted_vec_ptr = sorted_vec.data();
     const Entity* sorted_vec_end = sorted_vec_ptr + sorted_vec.size();
-
-    // Resume timing for actual benchmark
-    state.ResumeTiming();
 
     for (auto _ : state)
     {
@@ -209,26 +191,26 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 }
 
 // Register all data structures for each N value alternately -> same N values appear side-by-side in output
-BENCHMARK(FindById_Vector_Linear)->Arg(1);
-BENCHMARK(FindById_UnorderedMap)->Arg(1);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(1);
-
-BENCHMARK(FindById_Vector_Linear)->Arg(3);
-BENCHMARK(FindById_UnorderedMap)->Arg(3);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(3);
-
-BENCHMARK(FindById_Vector_Linear)->Arg(5);
-BENCHMARK(FindById_UnorderedMap)->Arg(5);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(5);
-
 BENCHMARK(FindById_Vector_Linear)->Arg(10);
 BENCHMARK(FindById_UnorderedMap)->Arg(10);
 BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(10);
+
+BENCHMARK(FindById_Vector_Linear)->Arg(50);
+BENCHMARK(FindById_UnorderedMap)->Arg(50);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(50);
 
 BENCHMARK(FindById_Vector_Linear)->Arg(100);
 BENCHMARK(FindById_UnorderedMap)->Arg(100);
 BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(100);
 
-BENCHMARK(FindById_Vector_Linear)->Arg(500);
-BENCHMARK(FindById_UnorderedMap)->Arg(500);
-BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(500);
+BENCHMARK(FindById_Vector_Linear)->Arg(1000);
+BENCHMARK(FindById_UnorderedMap)->Arg(1000);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(1000);
+
+BENCHMARK(FindById_Vector_Linear)->Arg(5000);
+BENCHMARK(FindById_UnorderedMap)->Arg(5000);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(5000);
+
+BENCHMARK(FindById_Vector_Linear)->Arg(10000);
+BENCHMARK(FindById_UnorderedMap)->Arg(10000);
+BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(10000);
