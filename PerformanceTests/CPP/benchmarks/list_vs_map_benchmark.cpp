@@ -38,6 +38,14 @@ struct Entity
     int value;
 };
 
+// Benchmark fixture for proper setup/teardown handling
+class FindByIdFixture : public benchmark::Fixture
+{
+public:
+    void SetUp(const benchmark::State& state) override { }
+    void TearDown(const benchmark::State& state) override { }
+};
+
 // -----------------------------------------------------------
 // FindById: int key lookup speed comparison
 //   Generate random data, then K searches with pre-cached keys
@@ -45,12 +53,9 @@ struct Entity
 // -----------------------------------------------------------
 
 // C# Array_FindById  →  O(n) linear search
-static void FindById_Vector_Linear(benchmark::State& state)
+BENCHMARK_F(FindByIdFixture, FindById_Vector_Linear)(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
-
-    // Pause timing for setup
-    state.PauseTiming();
 
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> dist(0, INT_MAX);
@@ -73,9 +78,6 @@ static void FindById_Vector_Linear(benchmark::State& state)
     const Entity* vec_ptr = vec.data();
     const Entity* vec_end = vec_ptr + vec.size();
 
-    // Resume timing for actual benchmark
-    state.ResumeTiming();
-
     for (auto _ : state)
     {
         // Iterate search keys with pointer
@@ -97,12 +99,9 @@ static void FindById_Vector_Linear(benchmark::State& state)
 }
 
 // C# Dictionary_FindById  →  O(1) hash lookup
-static void FindById_UnorderedMap(benchmark::State& state)
+BENCHMARK_F(FindByIdFixture, FindById_UnorderedMap)(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
-
-    // Pause timing for setup
-    state.PauseTiming();
 
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> dist(0, INT_MAX);
@@ -127,9 +126,6 @@ static void FindById_UnorderedMap(benchmark::State& state)
     const int* search_keys_ptr = searchKeys.data();
     const int* search_keys_end = search_keys_ptr + K;
 
-    // Resume timing for actual benchmark
-    state.ResumeTiming();
-
     for (auto _ : state)
     {
         // Iterate search keys with pointer
@@ -142,12 +138,9 @@ static void FindById_UnorderedMap(benchmark::State& state)
 }
 
 // C# SortedArray_BinarySearch_FindById  →  O(log n) binary search
-static void FindById_SortedVector_BinarySearch(benchmark::State& state)
+BENCHMARK_F(FindByIdFixture, FindById_SortedVector_BinarySearch)(benchmark::State& state)
 {
     const int N = static_cast<int>(state.range(0));
-
-    // Pause timing for setup
-    state.PauseTiming();
 
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> dist(0, INT_MAX);
@@ -172,9 +165,6 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
     const int* search_keys_end = search_keys_ptr + K;
     const Entity* sorted_vec_ptr = sorted_vec.data();
     const Entity* sorted_vec_end = sorted_vec_ptr + sorted_vec.size();
-
-    // Resume timing for actual benchmark
-    state.ResumeTiming();
 
     for (auto _ : state)
     {
@@ -209,10 +199,10 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 }
 
 // Register all data structures for each N value alternately -> same N values appear side-by-side in output
-#define REGISTER_N(N)                                                        \
-    BENCHMARK(FindById_Vector_Linear)             ->Arg(N);                  \
-    BENCHMARK(FindById_UnorderedMap)              ->Arg(N);                  \
-    BENCHMARK(FindById_SortedVector_BinarySearch) ->Arg(N);
+#define REGISTER_N(N)                                                              \
+    BENCHMARK_REGISTER_F(FindByIdFixture, FindById_Vector_Linear)->Arg(N);       \
+    BENCHMARK_REGISTER_F(FindByIdFixture, FindById_UnorderedMap)->Arg(N);        \
+    BENCHMARK_REGISTER_F(FindByIdFixture, FindById_SortedVector_BinarySearch)->Arg(N);
 
 REGISTER_N(1)
 REGISTER_N(3)
