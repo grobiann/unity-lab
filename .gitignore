@@ -103,3 +103,28 @@ InitTestScene*.unity*
 
 # macOS
 .DS_Store
+
+# C# / .NET (Build artifacts, IDE, etc.)
+bin/
+[Bb]in/
+obj/
+[Oo]bj/
+.vs/
+.vscode/
+*.csproj.user
+*.DotSettings.user
+BenchmarkDotNet.Artifacts/
+
+# C++ / CMake (Build artifacts, IDE, etc.)
+build/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+*.cmake
+*.a
+*.o
+*.so
+*.exe
+*.dll
+.idea/

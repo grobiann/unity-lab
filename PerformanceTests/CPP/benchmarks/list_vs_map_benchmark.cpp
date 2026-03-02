@@ -16,7 +16,7 @@
  *
  * [FindById] int key search
  *   state.range(0) : data structure size (C# [Params(5,10,100,500)])
- *   K              : iteration count inside function (C# const int N = 1000)
+ *   N              : iteration count inside function (C# const int N = 1000)
  *
  * Data generation: std::mt19937 + std::random_device  (C# new Random() equivalent)
  * Search keys    : pre-cached during setup           (C# _searchKeys[] equivalent)
@@ -30,7 +30,7 @@
  *   - Memory category — excluded as C++ cannot auto-measure heap allocations
  */
 
-static constexpr int K = 100000;  // Iteration count inside function (C# const int N = 1000)
+static constexpr int N = 1000;  // Iteration count inside function (C# const int N = 1000)
 
 struct Entity
 {
@@ -40,55 +40,66 @@ struct Entity
 
 // -----------------------------------------------------------
 // FindById: int key lookup speed comparison
-//   Generate random data, then K searches with pre-cached keys
+//   Generate random data, then N searches with pre-cached keys
 //   Pointer-based access eliminates array index calculation overhead
 // -----------------------------------------------------------
 
-// Common setup: generates vector of entities and search keys
-struct SetupData {
+// Unified setup: initializes all data structures for all benchmarks
+struct BenchmarkData {
     std::vector<Entity> vec;
+    std::unordered_map<int, Entity> map;
+    std::vector<Entity> sortedVec;
     std::vector<int> searchKeys;
 };
 
-static SetupData CommonSetup(int N)
+static BenchmarkData Setup(int Size)
 {
+    // Generate base vector with random entities
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> dist(0, INT_MAX);
 
     std::vector<Entity> vec;
-    vec.reserve(N);
-    for (int i = 0; i < N; ++i)
+    vec.reserve(Size);
+    for (int i = 0; i < Size; ++i)
         vec.push_back({dist(rng), dist(rng)});
 
-    // Pre-cache search keys: extract ids from random indices in vec (C# _searchKeys equivalent)
+    // Create hash map from vector
+    std::unordered_map<int, Entity> map;
+    map.reserve(Size);
+    for (const auto& e : vec)
+        map[e.id] = e;
+
+    // Create sorted vector from base vector
+    std::vector<Entity> sortedVec = vec;
+    std::sort(sortedVec.begin(), sortedVec.end(),
+              [](const Entity& a, const Entity& b) { return a.id < b.id; });
+
+    // Generate pre-cached search keys from random entity IDs
     std::mt19937 srng(std::random_device{}());
-    std::uniform_int_distribution<int> idx(0, N - 1);
-    std::vector<int> searchKeys(K);
-    for (int i = 0; i < K; ++i)
+    std::uniform_int_distribution<int> idx(0, Size - 1);
+    std::vector<int> searchKeys(N);
+    for (int i = 0; i < N; ++i)
         searchKeys[i] = vec[idx(srng)].id;
 
-    return {vec, searchKeys};
+    return {std::move(vec), std::move(map), std::move(sortedVec), std::move(searchKeys)};
 }
 
 // C# Array_FindById  →  O(n) linear search
 static void FindById_Vector_Linear(benchmark::State& state)
 {
-    const int N = static_cast<int>(state.range(0));
+    const int Size = static_cast<int>(state.range(0));
+    auto data = Setup(Size);
 
-    auto [vec, searchKeys] = CommonSetup(N);
-
-    // Pointer cache: pre-calculated before benchmark loop
-    const int* search_keys_ptr = searchKeys.data();
-    const int* search_keys_end = search_keys_ptr + K;
-    const Entity* vec_ptr = vec.data();
-    const Entity* vec_end = vec_ptr + vec.size();
+    const Entity* vec_ptr = data.vec.data();
+    const Entity* vec_end = vec_ptr + data.vec.size();
+    const int* search_keys_ptr = data.searchKeys.data();
 
     for (auto _ : state)
     {
-        // Iterate search keys with pointer
-        for (const int* key_ptr = search_keys_ptr; key_ptr != search_keys_end; ++key_ptr)
+        // Iterate search keys with explicit loop using N
+        for (int i = 0; i < N; ++i)
         {
-            const int key = *key_ptr;
+            const int key = search_keys_ptr[i];
 
             // Iterate vector with pointer (no index calculation)
             for (const Entity* elem_ptr = vec_ptr; elem_ptr != vec_end; ++elem_ptr)
@@ -106,25 +117,15 @@ static void FindById_Vector_Linear(benchmark::State& state)
 // C# Dictionary_FindById  →  O(1) hash lookup
 static void FindById_UnorderedMap(benchmark::State& state)
 {
-    const int N = static_cast<int>(state.range(0));
-
-    auto [vec, searchKeys] = CommonSetup(N);
-
-    std::unordered_map<int, Entity> map;
-    map.reserve(N);
-    for (const auto& e : vec)
-        map[e.id] = e;
-
-    // Pointer cache
-    const int* search_keys_ptr = searchKeys.data();
-    const int* search_keys_end = search_keys_ptr + K;
+    const int Size = static_cast<int>(state.range(0));
+    auto data = Setup(Size);
 
     for (auto _ : state)
     {
-        // Iterate search keys with pointer
-        for (const int* key_ptr = search_keys_ptr; key_ptr != search_keys_end; ++key_ptr)
+        // Iterate search keys with explicit loop using N
+        for (int i = 0; i < N; ++i)
         {
-            auto it = map.find(*key_ptr);
+            auto it = data.map.find(data.searchKeys[i]);
             benchmark::DoNotOptimize(it);
         }
     }
@@ -133,30 +134,19 @@ static void FindById_UnorderedMap(benchmark::State& state)
 // C# SortedArray_BinarySearch_FindById  →  O(log n) binary search
 static void FindById_SortedVector_BinarySearch(benchmark::State& state)
 {
-    const int N = static_cast<int>(state.range(0));
-
-    auto [vec, searchKeys] = CommonSetup(N);
-
-    std::vector<Entity> sorted_vec = vec;
-    std::sort(sorted_vec.begin(), sorted_vec.end(),
-              [](const Entity& a, const Entity& b) { return a.id < b.id; });
-
-    // Pointer cache
-    const int* search_keys_ptr = searchKeys.data();
-    const int* search_keys_end = search_keys_ptr + K;
-    const Entity* sorted_vec_ptr = sorted_vec.data();
-    const Entity* sorted_vec_end = sorted_vec_ptr + sorted_vec.size();
+    const int Size = static_cast<int>(state.range(0));
+    auto data = Setup(Size);
 
     for (auto _ : state)
     {
-        // Iterate search keys with pointer
-        for (const int* key_ptr = search_keys_ptr; key_ptr != search_keys_end; ++key_ptr)
+        // Iterate search keys with explicit loop using N
+        for (int i = 0; i < N; ++i)
         {
-            const int key = *key_ptr;
+            const int key = data.searchKeys[i];
 
             // Pointer-based binary search
-            const Entity* lo = sorted_vec_ptr;
-            const Entity* hi = sorted_vec_end - 1;
+            const Entity* lo = data.sortedVec.data();
+            const Entity* hi = data.sortedVec.data() + data.sortedVec.size() - 1;
 
             while (lo <= hi)
             {
@@ -179,20 +169,14 @@ static void FindById_SortedVector_BinarySearch(benchmark::State& state)
     }
 }
 
-// Register all data structures for each N value alternately -> same N values appear side-by-side in output
-#define REGISTER_N(N)                                                              \
-    BENCHMARK(FindById_Vector_Linear)->Arg(N)->MinTime(1.0);                     \
-    BENCHMARK(FindById_UnorderedMap)->Arg(N)->MinTime(1.0);                      \
-    BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(N)->MinTime(1.0);
+// Register all data structures for each Size value alternately -> same Size values appear side-by-side in output
+#define REGISTER_SIZE(Size)                                                              \
+    BENCHMARK(FindById_Vector_Linear)->Arg(Size);                     \
+    BENCHMARK(FindById_UnorderedMap)->Arg(Size);                      \
+    BENCHMARK(FindById_SortedVector_BinarySearch)->Arg(Size);
 
-REGISTER_N(10)
-
-REGISTER_N(50)
-
-REGISTER_N(100)
-
-REGISTER_N(1000)
-
-REGISTER_N(5000)
-
-REGISTER_N(10000)
+REGISTER_SIZE(1)
+REGISTER_SIZE(5)
+REGISTER_SIZE(10)
+REGISTER_SIZE(50)
+REGISTER_SIZE(100)

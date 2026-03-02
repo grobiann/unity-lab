@@ -10,6 +10,7 @@ using BenchmarkDotNet.Order;
 ///
 ///   N: 함수 내 반복 횟수, Size: 데이터 구조 크기
 /// </summary>
+[BenchmarkSuite("FindById (int key)    : Array / Dictionary / BinarySearch 탐색 속도", order: 1)]
 [Orderer(SummaryOrderPolicy.Declared)]
 [MemoryDiagnoser]
 public class ListVsDictionaryBenchmark
