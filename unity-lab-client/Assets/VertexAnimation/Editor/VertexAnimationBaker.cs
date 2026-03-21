@@ -1,0 +1,259 @@
+#if UNITY_EDITOR
+using UnityEngine;
+using UnityEditor;
+using System.IO;
+
+namespace Grobiann.VertexAnimation
+{
+    /// <summary>
+    /// Vertex Animation Texture 베이킹 로직
+    /// AnimationClip의 메시 포즈를 텍스처에 저장하여 GPU에서 재생 가능하게 함
+    /// </summary>
+    public static class VertexAnimationBaker
+    {
+        public static void Bake(GameObject targetMesh, AnimationClip clip, int sampleRate)
+        {
+            if (targetMesh == null)
+            {
+                EditorUtility.DisplayDialog("Error", "Target mesh not assigned", "OK");
+                return;
+            }
+
+            if (clip == null)
+            {
+                EditorUtility.DisplayDialog("Error", "Animation clip not assigned", "OK");
+                return;
+            }
+
+            // SkinnedMeshRenderer를 자식 오브젝트에서도 찾기
+            SkinnedMeshRenderer skinRenderer = targetMesh.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (skinRenderer == null)
+            {
+                EditorUtility.DisplayDialog("Error", "SkinnedMeshRenderer not found on target mesh or its children", "OK");
+                return;
+            }
+
+            Mesh sharedMesh = skinRenderer.sharedMesh;
+            if (sharedMesh == null)
+            {
+                EditorUtility.DisplayDialog("Error", "Shared mesh not found", "OK");
+                return;
+            }
+
+            int vertexCount = sharedMesh.vertexCount;
+            int frameCount = Mathf.CeilToInt(clip.length * sampleRate);
+
+            Debug.Log($"Baking VAT: {vertexCount} vertices, {frameCount} frames");
+
+            // 텍스처 크기 (2의 거듭제곱)
+            int texWidth = NextPowerOfTwo(vertexCount);
+            int texHeight = NextPowerOfTwo(frameCount);
+
+            // VAT 텍스처 생성 (RGBAHalf로 정밀도 확보)
+            Texture2D vatTexture = new Texture2D(texWidth, texHeight, TextureFormat.RGBAHalf, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                name = $"{targetMesh.name}_{clip.name}_VAT"
+            };
+
+            Vector3 boundsMin = Vector3.positiveInfinity;
+            Vector3 boundsMax = Vector3.negativeInfinity;
+
+            // 모든 프레임 샘플링 및 바운드 계산
+            Vector3[] allVertices = new Vector3[vertexCount * frameCount];
+
+            for (int frame = 0; frame < frameCount; frame++)
+            {
+                // 애니메이션 전체 길이 대비 현재 프레임의 정규화된 시간
+                float normalizedTime = (frame / (float)frameCount);
+                float time = normalizedTime * clip.length;
+
+                // 애니메이션 시간 설정
+                clip.SampleAnimation(targetMesh, time);
+
+                // 현재 포즈로 메시 베이킹
+                Mesh bakedMesh = new Mesh();
+                skinRenderer.BakeMesh(bakedMesh, false);
+
+                Vector3[] vertices = bakedMesh.vertices;
+
+                // 바운드 계산
+                for (int v = 0; v < vertexCount; v++)
+                {
+                    Vector3 pos = vertices[v];
+                    boundsMin = Vector3.Min(boundsMin, pos);
+                    boundsMax = Vector3.Max(boundsMax, pos);
+                    allVertices[frame * vertexCount + v] = pos;
+                }
+
+                Object.DestroyImmediate(bakedMesh);
+
+                if (frame % 10 == 0)
+                {
+                    EditorUtility.DisplayProgressBar("Baking VAT", $"Frame {frame}/{frameCount}", (float)frame / frameCount);
+                }
+            }
+
+            EditorUtility.ClearProgressBar();
+
+            // 디버그 로그
+            Debug.Log($"Bounds Min: {boundsMin} | Max: {boundsMax} | Range: {boundsMax - boundsMin}");
+
+            // 정규화 범위 설정 (작은 오프셋으로 안정성 확보)
+            Vector3 range = boundsMax - boundsMin;
+            if (range.magnitude < 0.001f)
+            {
+                boundsMax = boundsMin + Vector3.one * 0.1f;
+                range = boundsMax - boundsMin;
+            }
+
+            // 텍스처에 데이터 저장
+            Color[] pixels = new Color[texWidth * texHeight];
+
+            for (int frame = 0; frame < frameCount; frame++)
+            {
+                for (int v = 0; v < vertexCount; v++)
+                {
+                    Vector3 pos = allVertices[frame * vertexCount + v];
+                    // 정규화: [min, max] → [0, 1]
+                    Vector3 normalized = new Vector3(
+                        (pos.x - boundsMin.x) / range.x,
+                        (pos.y - boundsMin.y) / range.y,
+                        (pos.z - boundsMin.z) / range.z
+                    );
+
+                    // 범위 체크 (비정상 값 검출)
+                    if (normalized.x < 0 || normalized.x > 1 ||
+                        normalized.y < 0 || normalized.y > 1 ||
+                        normalized.z < 0 || normalized.z > 1)
+                    {
+                        if (frame == 0 && v == 0)
+                        {
+                            Debug.LogWarning($"Vertex {v} Frame {frame}: Raw={pos}, Normalized={normalized} (out of [0,1] range!)");
+                        }
+                    }
+
+                    // 범위 클램프 (안전성)
+                    normalized = Vector3.ClampMagnitude(normalized, 1.0f);
+                    normalized.x = Mathf.Clamp01(normalized.x);
+                    normalized.y = Mathf.Clamp01(normalized.y);
+                    normalized.z = Mathf.Clamp01(normalized.z);
+
+                    // RGB에 위치 저장, Alpha는 1.0
+                    Color color = new Color(normalized.x, normalized.y, normalized.z, 1.0f);
+                    pixels[frame * texWidth + v] = color;
+                }
+            }
+
+            // 빈 공간 채우기 (검은색으로 패딩)
+            // 세로(프레임) 패딩: 검은색으로 채우기
+            for (int frame = frameCount; frame < texHeight; frame++)
+            {
+                for (int v = 0; v < texWidth; v++)
+                {
+                    pixels[frame * texWidth + v] = Color.black;
+                }
+            }
+
+            // 가로(버텍스) 패딩: 검은색으로 채우기
+            for (int i = vertexCount; i < texWidth; i++)
+            {
+                for (int j = 0; j < texHeight; j++)
+                {
+                    pixels[j * texWidth + i] = Color.black;
+                }
+            }
+
+            vatTexture.SetPixels(pixels);
+            vatTexture.Apply();
+
+            // VAT 텍스처 저장
+            string outputDir = "Assets/VertexAnimation/Generated";
+            if (!Directory.Exists(outputDir))
+            {
+                Directory.CreateDirectory(outputDir);
+            }
+
+            string texturePath = Path.Combine(outputDir, $"{targetMesh.name}_{clip.name}_VAT.exr");
+            byte[] exrData = vatTexture.EncodeToEXR();
+            File.WriteAllBytes(texturePath, exrData);
+            Object.DestroyImmediate(vatTexture);
+
+            AssetDatabase.ImportAsset(texturePath);
+
+            // VAT 텍스처 임포트 설정 (선형 스페이스, 정점 데이터용)
+            TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(texturePath);
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = false;  // ← 핵심! 선형 스페이스
+            importer.filterMode = FilterMode.Point;  // 정확한 픽셀 샘플링
+            importer.wrapModeU = TextureWrapMode.Clamp;
+            importer.wrapModeV = TextureWrapMode.Clamp;
+            importer.wrapModeW = TextureWrapMode.Clamp;
+            importer.mipmapEnabled = false;  // Mipmap 비활성화
+            importer.crunchedCompression = false;  // 압축 비활성화
+
+            // 플랫폼별 포맷 설정 (높은 정밀도 유지)
+            TextureImporterPlatformSettings settings = new TextureImporterPlatformSettings
+            {
+                name = "Default",
+                overridden = true,
+                format = TextureImporterFormat.RGBAHalf  // 16비트 * 4채널 = 높은 정밀도
+            };
+            importer.SetPlatformTextureSettings(settings);
+            importer.SaveAndReimport();
+
+            Texture2D savedTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+            Debug.Log($"VAT Texture: {Path.GetFileName(texturePath)} | Size: {savedTexture.width}x{savedTexture.height} | Format: {savedTexture.format} | Filter: {savedTexture.filterMode}");
+
+            // VATData ScriptableObject 생성 또는 업데이트 (GUID 유지)
+            string dataPath = Path.Combine(outputDir, $"{targetMesh.name}_{clip.name}_VATData.asset");
+            VATData vatData = AssetDatabase.LoadAssetAtPath<VATData>(dataPath);
+
+            if (vatData == null)
+            {
+                // 첫 생성
+                vatData = ScriptableObject.CreateInstance<VATData>();
+                AssetDatabase.CreateAsset(vatData, dataPath);
+                Debug.Log($"VATData created: {dataPath}");
+            }
+            else
+            {
+                // 기존 데이터 업데이트 (GUID 유지)
+                Debug.Log($"VATData updated (GUID preserved): {dataPath}");
+            }
+
+            // 데이터 설정
+            vatData.vatTexture = savedTexture;
+            vatData.frameCount = frameCount;
+            vatData.animationDuration = clip.length;
+            vatData.boundsMin = boundsMin;
+            vatData.boundsMax = boundsMax;
+            vatData.vertexCount = vertexCount;
+            vatData.textureHeight = texHeight;  // 2의 거듭제곱 텍스처 높이 저장
+            vatData.textureWidth = texWidth;    // 2의 거듭제곱 텍스처 가로폭 저장
+
+            EditorUtility.SetDirty(vatData);
+            AssetDatabase.SaveAssets();
+
+            // VAT 애니메이션은 UV2 없이도 작동 (vertex position으로 fallback)
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            EditorUtility.DisplayDialog("Success", $"VAT baked successfully!\nTexture: {texturePath}\nData: {dataPath}", "OK");
+        }
+
+        private static int NextPowerOfTwo(int value)
+        {
+            value--;
+            value |= value >> 1;
+            value |= value >> 2;
+            value |= value >> 4;
+            value |= value >> 8;
+            value |= value >> 16;
+            return value + 1;
+        }
+    }
+}
+#endif

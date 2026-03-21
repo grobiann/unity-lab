@@ -1,14 +1,19 @@
 using UnityEngine;
 
-/// <summary>
-/// 베이킹된 Vertex Animation Texture 데이터를 저장하는 ScriptableObject
-/// </summary>
-public class VATData : ScriptableObject
+namespace Grobiann.VertexAnimation
 {
-    [SerializeField] public Texture2D vatTexture;
-    [SerializeField] public int frameCount;
-    [SerializeField] public float animationDuration;
-    [SerializeField] public Vector3 boundsMin;
-    [SerializeField] public Vector3 boundsMax;
-    [SerializeField] public int vertexCount;
+    /// <summary>
+    /// 베이킹된 Vertex Animation Texture 데이터를 저장하는 ScriptableObject
+    /// </summary>
+    public class VATData : ScriptableObject
+    {
+        public Texture2D vatTexture;
+        public int frameCount;
+        public float animationDuration;
+        public Vector3 boundsMin;
+        public Vector3 boundsMax;
+        public int vertexCount;
+        public int textureHeight;  // 2의 거듭제곱 크기 (1024, 2048 등)
+        public int textureWidth;   // 2의 거듭제곱 크기 (1024, 2048 등)
+    }
 }

@@ -1,71 +1,138 @@
 using UnityEngine;
+using System.Collections.Generic;
 
-/// <summary>
-/// VAT(Vertex Animation Texture) 기반 애니메이션을 런타임에 재생하는 컴포넌트
-/// </summary>
-public class VATPlayer : MonoBehaviour
+namespace Grobiann.VertexAnimation
 {
-    [SerializeField] private VATData vatData;
+    /// <summary>
+    /// VAT(Vertex Animation Texture) 기반 애니메이션을 런타임에 재생하는 컴포넌트
+    /// 여러 애니메이션 클립을 관리하고 전환 가능
+    /// </summary>
+    public class VATPlayer : MonoBehaviour
+{
+    [System.Serializable]
+    public struct AnimationClip
+    {
+        public string name;
+        public VATData vatData;
+    }
+
+    [SerializeField] private AnimationClip[] animationClips;
+    [SerializeField] private int defaultClipIndex = 0;
     [SerializeField] private float speed = 1.0f;
     [SerializeField] private bool loop = true;
 
     private Renderer meshRenderer;
     private MaterialPropertyBlock propertyBlock;
     private float currentTime = 0f;
+    private int currentClipIndex = 0;
+    private VATData currentVATData;
 
     private void Start()
     {
-        if (vatData == null)
+        if (animationClips == null || animationClips.Length == 0)
         {
-            Debug.LogError("VAT Data not assigned to VATPlayer!");
+            Debug.LogError("No animation clips assigned to VATPlayer!");
             return;
         }
 
-        meshRenderer = GetComponent<Renderer>();
+        if (animationClips[defaultClipIndex].vatData == null)
+        {
+            Debug.LogError("Default animation clip VAT Data not assigned!");
+            return;
+        }
+
+        meshRenderer = GetComponentInChildren<Renderer>();
         if (meshRenderer == null)
         {
-            Debug.LogError("Renderer component not found!");
+            Debug.LogError("Renderer component not found on this object or its children!");
             return;
         }
 
         propertyBlock = new MaterialPropertyBlock();
+        currentClipIndex = defaultClipIndex;
+        PlayAnimation(defaultClipIndex);
+    }
 
-        // VAT 셰이더에 필요한 데이터 설정
-        meshRenderer.GetPropertyBlock(propertyBlock);
-        propertyBlock.SetTexture("_VATTex", vatData.vatTexture);
-        propertyBlock.SetVector("_BoundsMin", vatData.boundsMin);
-        propertyBlock.SetVector("_BoundsMax", vatData.boundsMax);
-        propertyBlock.SetFloat("_TotalFrames", vatData.frameCount);
-        propertyBlock.SetFloat("_VertexCount", vatData.vertexCount);
-        meshRenderer.SetPropertyBlock(propertyBlock);
+    private void UpdateVATProperties()
+    {
+        if (currentVATData == null || meshRenderer == null)
+            return;
+
+        // 모든 머테리얼(SubMesh)에 VAT 데이터 설정
+        int materialCount = meshRenderer.materials.Length;
+        for (int i = 0; i < materialCount; i++)
+        {
+            meshRenderer.GetPropertyBlock(propertyBlock, i);
+            propertyBlock.SetTexture("_VATTex", currentVATData.vatTexture);
+            propertyBlock.SetVector("_BoundsMin", currentVATData.boundsMin);
+            propertyBlock.SetVector("_BoundsMax", currentVATData.boundsMax);
+            propertyBlock.SetFloat("_TotalFrames", currentVATData.frameCount);
+            propertyBlock.SetFloat("_VertexCount", currentVATData.vertexCount);
+            propertyBlock.SetFloat("_AnimationDuration", currentVATData.animationDuration);
+            propertyBlock.SetFloat("_TextureHeight", currentVATData.textureHeight);
+            propertyBlock.SetFloat("_TextureWidth", currentVATData.textureWidth);
+            meshRenderer.SetPropertyBlock(propertyBlock, i);
+        }
     }
 
     private void Update()
     {
-        if (vatData == null || meshRenderer == null)
+        if (currentVATData == null || meshRenderer == null)
             return;
 
         currentTime += Time.deltaTime * speed;
 
         // 루프 처리
-        if (loop && currentTime > vatData.animationDuration)
+        if (loop && currentTime > currentVATData.animationDuration)
         {
-            currentTime -= vatData.animationDuration;
+            currentTime -= currentVATData.animationDuration;
         }
-        else if (!loop && currentTime > vatData.animationDuration)
+        else if (!loop && currentTime > currentVATData.animationDuration)
         {
-            currentTime = vatData.animationDuration;
+            currentTime = currentVATData.animationDuration;
         }
 
-        // 현재 시간을 셰이더에 전달
-        meshRenderer.GetPropertyBlock(propertyBlock);
-        propertyBlock.SetFloat("_CurrentTime", currentTime);
-        meshRenderer.SetPropertyBlock(propertyBlock);
+        // 현재 시간을 모든 머테리얼에 전달
+        int materialCount = meshRenderer.materials.Length;
+        for (int i = 0; i < materialCount; i++)
+        {
+            meshRenderer.GetPropertyBlock(propertyBlock, i);
+            propertyBlock.SetFloat("_CurrentTime", currentTime);
+            meshRenderer.SetPropertyBlock(propertyBlock, i);
+        }
     }
 
-    public void SetVATData(VATData data)
+    /// <summary>
+    /// 인덱스로 애니메이션 재생
+    /// </summary>
+    public void PlayAnimation(int clipIndex)
     {
-        vatData = data;
+        if (clipIndex < 0 || clipIndex >= animationClips.Length)
+        {
+            Debug.LogError($"Animation clip index {clipIndex} out of range!");
+            return;
+        }
+
+        currentClipIndex = clipIndex;
+        currentVATData = animationClips[clipIndex].vatData;
+        currentTime = 0f;
+        UpdateVATProperties();
+    }
+
+    /// <summary>
+    /// 이름으로 애니메이션 재생
+    /// </summary>
+    public void PlayAnimation(string clipName)
+    {
+        for (int i = 0; i < animationClips.Length; i++)
+        {
+            if (animationClips[i].name == clipName)
+            {
+                PlayAnimation(i);
+                return;
+            }
+        }
+        Debug.LogWarning($"Animation clip '{clipName}' not found!");
     }
 
     public void SetAnimationSpeed(float newSpeed)
@@ -79,5 +146,7 @@ public class VATPlayer : MonoBehaviour
     }
 
     public float GetCurrentTime() => currentTime;
-    public float GetDuration() => vatData != null ? vatData.animationDuration : 0f;
+    public float GetDuration() => currentVATData != null ? currentVATData.animationDuration : 0f;
+    public string GetCurrentAnimationName() => currentClipIndex >= 0 && currentClipIndex < animationClips.Length ? animationClips[currentClipIndex].name : "None";
+    }
 }
