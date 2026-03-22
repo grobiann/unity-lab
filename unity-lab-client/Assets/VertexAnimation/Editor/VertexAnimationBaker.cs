@@ -168,8 +168,8 @@ namespace Grobiann.VertexAnimation
             vatTexture.SetPixels(pixels);
             vatTexture.Apply();
 
-            // VAT 텍스처 저장
-            string outputDir = "Assets/VertexAnimation/Generated";
+            // VAT 텍스처 저장 (Mesh prefab별 폴더링)
+            string outputDir = Path.Combine("Assets/VertexAnimation/Test/Characters", targetMesh.name, "Generated");
             if (!Directory.Exists(outputDir))
             {
                 Directory.CreateDirectory(outputDir);
@@ -192,6 +192,7 @@ namespace Grobiann.VertexAnimation
             importer.wrapModeW = TextureWrapMode.Clamp;
             importer.mipmapEnabled = false;  // Mipmap 비활성화
             importer.crunchedCompression = false;  // 압축 비활성화
+            importer.maxTextureSize = Mathf.Max(texWidth, texHeight);  // 텍스처 크기에 맞춰 MaxSize 설정
 
             // 플랫폼별 포맷 설정 (높은 정밀도 유지)
             TextureImporterPlatformSettings settings = new TextureImporterPlatformSettings
@@ -236,7 +237,77 @@ namespace Grobiann.VertexAnimation
             EditorUtility.SetDirty(vatData);
             AssetDatabase.SaveAssets();
 
-            // VAT 애니메이션은 UV2 없이도 작동 (vertex position으로 fallback)
+            // 원본 메시에 UV2 채널 추가 (정확한 버텍스 매칭을 위해)
+            try
+            {
+                // 새 메시 생성 및 기존 데이터 복사
+                Mesh meshCopy = new Mesh();
+                meshCopy.name = sharedMesh.name;
+                meshCopy.vertices = sharedMesh.vertices;
+                meshCopy.normals = sharedMesh.normals;
+                meshCopy.tangents = sharedMesh.tangents;
+                meshCopy.uv = sharedMesh.uv;
+                meshCopy.uv3 = sharedMesh.uv3;
+                meshCopy.uv4 = sharedMesh.uv4;
+                meshCopy.colors = sharedMesh.colors;
+                meshCopy.bindposes = sharedMesh.bindposes;
+                meshCopy.boneWeights = sharedMesh.boneWeights;
+
+                // SubMesh 정보 복사 (눈, 몸체 등 여러 머테리얼 지원)
+                meshCopy.subMeshCount = sharedMesh.subMeshCount;
+                for (int i = 0; i < sharedMesh.subMeshCount; i++)
+                {
+                    meshCopy.SetTriangles(sharedMesh.GetTriangles(i), i);
+                }
+
+                // UV2 채널에 정규화된 버텍스 인덱스 저장 (0~1 범위, 0.5 오프셋)
+                Vector2[] uv2 = new Vector2[vertexCount];
+                for (int i = 0; i < vertexCount; i++)
+                {
+                    uv2[i] = new Vector2((float)(i + 0.5f) / vertexCount, 0);
+                }
+                meshCopy.uv2 = uv2;
+
+                // Mesh asset 저장 (클립이름 제외 - 메시는 프리팹마다 동일)
+                string meshPath = Path.Combine(outputDir, $"{targetMesh.name}_Mesh.asset");
+
+                // 기존 메시가 있으면 업데이트 (GUID 유지, prefab 참조 유지)
+                Mesh existingMesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+                if (existingMesh != null)
+                {
+                    existingMesh.Clear();
+                    existingMesh.vertices = meshCopy.vertices;
+                    existingMesh.normals = meshCopy.normals;
+                    existingMesh.tangents = meshCopy.tangents;
+                    existingMesh.uv = meshCopy.uv;
+                    existingMesh.uv3 = meshCopy.uv3;
+                    existingMesh.uv4 = meshCopy.uv4;
+                    existingMesh.colors = meshCopy.colors;
+                    existingMesh.bindposes = meshCopy.bindposes;
+                    existingMesh.boneWeights = meshCopy.boneWeights;
+
+                    existingMesh.subMeshCount = meshCopy.subMeshCount;
+                    for (int i = 0; i < meshCopy.subMeshCount; i++)
+                    {
+                        existingMesh.SetTriangles(meshCopy.GetTriangles(i), i);
+                    }
+
+                    existingMesh.uv2 = meshCopy.uv2;
+                    EditorUtility.SetDirty(existingMesh);
+                    Debug.Log($"Mesh updated (with UV2): {meshPath}");
+                }
+                else
+                {
+                    AssetDatabase.CreateAsset(meshCopy, meshPath);
+                    Debug.Log($"Mesh created (with UV2): {meshPath}");
+                }
+
+                AssetDatabase.SaveAssets();
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Could not create mesh copy with UV2 data: {e.Message}\n{e.StackTrace}");
+            }
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

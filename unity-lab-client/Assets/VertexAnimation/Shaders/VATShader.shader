@@ -84,7 +84,7 @@ Shader "Custom/VATShader" {
 				float sampleRate = _TotalFrames / max(_AnimationDuration, 0.001);
 				float frameIndex = min(currentTime * sampleRate, _TotalFrames - 1.0);
 
-				float vertexIndex = v.texcoord1.x > 0 ? v.texcoord1.x * _VertexCount : modulo(v.vertex.x * 1000.0, _VertexCount);
+				float vertexIndex = v.texcoord1.x * _VertexCount;
 
 				float texU = vertexIndex / _TextureWidth;
 				float texV = frameIndex / _TextureHeight;

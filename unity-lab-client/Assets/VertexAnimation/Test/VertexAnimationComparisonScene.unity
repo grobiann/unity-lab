@@ -432,7 +432,7 @@ GameObject:
   - component: {fileID: 2124470257}
   - component: {fileID: 2124470256}
   m_Layer: 0
-  m_Name: ComparisionScript
+  m_Name: SceneController
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -450,9 +450,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c250bbe14e3aa3e40a7689767a94f6f1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Grobiann.VertexAnimation.AnimationComparison
-  boneAnimPrefab: {fileID: 1722084123150156, guid: 993b1713247e67d43971887238be04b0,
+  boneAnimPrefab: {fileID: 1722084123150156, guid: 580d9755fed894342a4ca07e65f22264,
     type: 3}
-  vatAnimPrefab: {fileID: 1722084123150156, guid: 22f308fdc93ab3c46a087b5bfe4c9437,
+  vatAnimPrefab: {fileID: 1722084123150156, guid: 35a01efd15d2a424885a81ff07e31716,
     type: 3}
   instanceCount: 5
   spacing: 1.5
@@ -477,5 +477,5 @@ SceneRoots:
   m_Roots:
   - {fileID: 2054646016}
   - {fileID: 172184371}
-  - {fileID: 2124470257}
   - {fileID: 1327755257}
+  - {fileID: 2124470257}
