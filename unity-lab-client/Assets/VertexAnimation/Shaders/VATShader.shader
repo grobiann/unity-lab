@@ -59,6 +59,7 @@ Shader "Custom/VATShader" {
 			float2 uv_MainTex;
 			fixed4 color : COLOR0;
 			float3 worldPos;
+			float frameLerpDebug;  // Debug용: frameLerp 값
 		};
 
 
@@ -77,21 +78,30 @@ Shader "Custom/VATShader" {
 		void vert (inout appdata_full v, out Input o) {
         	UNITY_INITIALIZE_OUTPUT(Input,o);
 
-			// VAT 애니메이션 적용 (현재 시간 * 샘플링레이트로 프레임 인덱스 계산)
+			// VAT 애니메이션 적용 (프레임 보간)
 			if (_UseVAT > 0.5)
 			{
 				float currentTime = modulo(_CurrentTime, _AnimationDuration);
 				float sampleRate = _TotalFrames / max(_AnimationDuration, 0.001);
-				float frameIndex = min(currentTime * sampleRate, _TotalFrames - 1.0);
+				float frameIndexExact = min(currentTime * sampleRate, _TotalFrames - 1.0);
 
-				float vertexIndex = v.texcoord1.x * _VertexCount;
+				// 프레임 보간
+				float frameIndex0 = floor(frameIndexExact);
+				float frameIndex1 = min(frameIndex0 + 1.0, _TotalFrames - 1.0);
+				float frameLerp = frac(frameIndexExact);
 
-				float texU = vertexIndex / _TextureWidth;
-				float texV = frameIndex / _TextureHeight;
+				// Debug: frameLerp 값을 저장
+				o.frameLerpDebug = frameLerp;
 
-				float4 posInterp = tex2Dlod(_VATTex, float4(texU, texV, 0, 0));
+				float vertexIndex = v.texcoord1.x;
+				float texU = (vertexIndex + 0.5) / _TextureWidth;  // 픽셀 중앙에 샘플링
+
+				// 두 프레임 샘플링 후 보간
+				float4 pos0 = tex2Dlod(_VATTex, float4(texU, (frameIndex0 + 0.5) / _TextureHeight, 0, 0));
+				float4 pos1 = tex2Dlod(_VATTex, float4(texU, (frameIndex1 + 0.5) / _TextureHeight, 0, 0));
+				float4 posInterp = lerp(pos0, pos1, frameLerp);
+
 				float3 decodedPos = posInterp.rgb * (_BoundsMax - _BoundsMin) + _BoundsMin;
-
 				v.vertex.xyz = decodedPos;
 			}
 			else
@@ -116,6 +126,17 @@ Shader "Custom/VATShader" {
 		UNITY_INSTANCING_BUFFER_END(Props)
 
 		void surf (Input IN, inout SurfaceOutputStandard o) {
+			// Debug: Normal 무시 (라이팅 고정)
+			if (_UseVAT > 0.5)
+			{
+				fixed4 c = tex2D (_MainTex, IN.uv_MainTex);
+				o.Albedo = c * _Color;
+				o.Normal = float3(0, 0, 1);  // 항상 위쪽 향함 - Normal 변화 무시
+				o.Metallic = 0;
+				o.Smoothness = 0.5;
+				return;
+			}
+
 			half3 Noise = tex2D (_Noise, IN.uv_Noise);
 			half4 MetallicSmooth = tex2D (_MetallicSmooth, IN.uv_MainTex);
 

@@ -41,12 +41,12 @@ namespace Grobiann.VertexAnimation
                 false
             );
 
-            // Sample Rate 슬라이더 (10-60)
+            // Sample Rate 슬라이더 (10-240)
             sampleRate = EditorGUILayout.IntSlider(
                 new GUIContent("Sample Rate", "초당 샘플링 횟수"),
                 sampleRate,
                 10,
-                60
+                240
             );
 
             EditorGUILayout.Space();
