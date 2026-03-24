@@ -65,12 +65,12 @@ namespace Grobiann.VertexAnimation
 
             // 모든 프레임 샘플링 및 바운드 계산
             Vector3[] allVertices = new Vector3[vertexCount * frameCount];
+            Vector3[] allNormals = new Vector3[vertexCount * frameCount];
 
             for (int frame = 0; frame < frameCount; frame++)
             {
-                // 애니메이션 전체 길이 대비 현재 프레임의 정규화된 시간
-                float normalizedTime = (frame / (float)frameCount);
-                float time = normalizedTime * clip.length;
+                // frame 0 = time 0, frame frameCount-1 = time clip.length (마지막 프레임이 정확히 끝에 도달)
+                float time = (frameCount > 1) ? ((float)frame / (frameCount - 1)) * clip.length : 0f;
 
                 // 애니메이션 시간 설정
                 clip.SampleAnimation(targetMesh, time);
@@ -80,6 +80,7 @@ namespace Grobiann.VertexAnimation
                 skinRenderer.BakeMesh(bakedMesh, false);
 
                 Vector3[] vertices = bakedMesh.vertices;
+                Vector3[] normals = bakedMesh.normals;
 
                 // 바운드 계산
                 for (int v = 0; v < vertexCount; v++)
@@ -88,6 +89,7 @@ namespace Grobiann.VertexAnimation
                     boundsMin = Vector3.Min(boundsMin, pos);
                     boundsMax = Vector3.Max(boundsMax, pos);
                     allVertices[frame * vertexCount + v] = pos;
+                    allNormals[frame * vertexCount + v] = normals[v];
                 }
 
                 Object.DestroyImmediate(bakedMesh);
@@ -171,6 +173,27 @@ namespace Grobiann.VertexAnimation
             vatTexture.SetPixels(pixels);
             vatTexture.Apply();
 
+            // 노멀 VAT 텍스처 생성 (normal.xyz → [0,1] 인코딩: normal * 0.5 + 0.5)
+            Texture2D normalTexture = new Texture2D(texWidth, texHeight, TextureFormat.RGBAHalf, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                name = $"{targetMesh.name}_{clip.name}_NormalVAT"
+            };
+
+            Color[] normalPixels = new Color[texWidth * texHeight];
+            for (int frame = 0; frame < frameCount; frame++)
+            {
+                for (int v = 0; v < vertexCount; v++)
+                {
+                    Vector3 n = allNormals[frame * vertexCount + v].normalized;
+                    // [-1, 1] → [0, 1] 인코딩
+                    normalPixels[frame * texWidth + v] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+                }
+            }
+            normalTexture.SetPixels(normalPixels);
+            normalTexture.Apply();
+
             // VAT 텍스처 저장 (Mesh prefab별 폴더링)
             string outputDir = Path.Combine("Assets/VertexAnimation/Test/Characters", targetMesh.name, "Generated");
             if (!Directory.Exists(outputDir))
@@ -212,6 +235,35 @@ namespace Grobiann.VertexAnimation
             Texture2D savedTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
             Debug.Log($"VAT Texture: {Path.GetFileName(texturePath)} | Size: {savedTexture.width}x{savedTexture.height} | Format: {savedTexture.format}");
 
+            // 노멀 VAT 텍스처 저장
+            string normalTexturePath = Path.Combine(outputDir, $"{targetMesh.name}_{clip.name}_NormalVAT.exr");
+            byte[] normalExrData = normalTexture.EncodeToEXR(Texture2D.EXRFlags.OutputAsFloat);
+            File.WriteAllBytes(normalTexturePath, normalExrData);
+            Object.DestroyImmediate(normalTexture);
+
+            AssetDatabase.ImportAsset(normalTexturePath);
+            TextureImporter normalImporter = (TextureImporter)AssetImporter.GetAtPath(normalTexturePath);
+            normalImporter.textureType = TextureImporterType.Default;
+            normalImporter.sRGBTexture = false;
+            normalImporter.filterMode = FilterMode.Point;
+            normalImporter.wrapModeU = TextureWrapMode.Clamp;
+            normalImporter.wrapModeV = TextureWrapMode.Clamp;
+            normalImporter.mipmapEnabled = false;
+            normalImporter.crunchedCompression = false;
+            normalImporter.maxTextureSize = 16384;
+            TextureImporterPlatformSettings normalSettings = new TextureImporterPlatformSettings
+            {
+                name = "Default",
+                overridden = true,
+                textureCompression = TextureImporterCompression.Uncompressed,
+                format = TextureImporterFormat.RGBAFloat
+            };
+            normalImporter.SetPlatformTextureSettings(normalSettings);
+            normalImporter.SaveAndReimport();
+
+            Texture2D savedNormalTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(normalTexturePath);
+            Debug.Log($"Normal VAT Texture: {Path.GetFileName(normalTexturePath)} | Size: {savedNormalTexture.width}x{savedNormalTexture.height}");
+
             // VATData ScriptableObject 생성 또는 업데이트 (GUID 유지)
             string dataPath = Path.Combine(outputDir, $"{targetMesh.name}_{clip.name}_VATData.asset");
             VATData vatData = AssetDatabase.LoadAssetAtPath<VATData>(dataPath);
@@ -231,6 +283,7 @@ namespace Grobiann.VertexAnimation
 
             // 데이터 설정
             vatData.vatTexture = savedTexture;
+            vatData.normalVATTexture = savedNormalTexture;
             vatData.frameCount = frameCount;
             vatData.animationDuration = clip.length;
             vatData.boundsMin = boundsMin;
@@ -242,10 +295,10 @@ namespace Grobiann.VertexAnimation
             EditorUtility.SetDirty(vatData);
             AssetDatabase.SaveAssets();
 
-            // 원본 메시에 UV2 채널 추가 (정확한 버텍스 매칭을 위해)
+            // Mesh asset 저장 (SV_VertexID 사용으로 인해 UV2 불필요)
             try
             {
-                // 새 메시 생성 및 기존 데이터 복사
+                // 첫 프레임 포즈 메시 생성 및 저장
                 Mesh meshCopy = new Mesh();
                 meshCopy.name = sharedMesh.name;
                 meshCopy.vertices = sharedMesh.vertices;
@@ -267,21 +320,6 @@ namespace Grobiann.VertexAnimation
 
                 Debug.Log($"메시 복사 완료: {meshCopy.vertexCount} vertices, {meshCopy.triangles.Length} triangle indices, {meshCopy.subMeshCount} submeshes");
 
-                // UV2 채널에 버텍스 인덱스 직접 저장 (정규화 없음 - 정밀도 손실 방지)
-                Vector2[] uv2 = new Vector2[vertexCount];
-                for (int i = 0; i < vertexCount; i++)
-                {
-                    uv2[i] = new Vector2((float)i, 0);
-                }
-                meshCopy.uv2 = uv2;
-
-                // UV2 검증 (개수만 확인)
-                Vector2[] uv2Data = meshCopy.uv2;
-                if (uv2Data == null || uv2Data.Length != vertexCount)
-                {
-                    Debug.LogError($"UV2 검증 실패: 예상 {vertexCount}개, 실제 {(uv2Data != null ? uv2Data.Length : 0)}개");
-                }
-
                 // Mesh asset 저장 (클립이름 제외 - 메시는 프리팹마다 동일)
                 string meshPath = Path.Combine(outputDir, $"{targetMesh.name}_Mesh.asset");
 
@@ -289,7 +327,7 @@ namespace Grobiann.VertexAnimation
                 Mesh existingMesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
                 if (existingMesh != null)
                 {
-                    Debug.Log($"기존 메시 업데이트 전: {existingMesh.vertexCount} vertices, {existingMesh.triangles.Length} triangle indices");
+                    Debug.Log($"기존 메시 업데이트: {existingMesh.vertexCount} vertices");
                     existingMesh.Clear();
                     existingMesh.vertices = meshCopy.vertices;
                     existingMesh.normals = meshCopy.normals;
@@ -307,44 +345,19 @@ namespace Grobiann.VertexAnimation
                         existingMesh.SetTriangles(meshCopy.GetTriangles(i), i);
                     }
 
-                    existingMesh.uv2 = meshCopy.uv2;
-
-                    Debug.Log($"기존 메시 업데이트 후: {existingMesh.vertexCount} vertices, {existingMesh.triangles.Length} triangle indices");
-
-                    // UV2 검증
-                    Vector2[] updatedUV2 = existingMesh.uv2;
-                    if (updatedUV2 != null && updatedUV2.Length == vertexCount)
-                    {
-                        Debug.Log($"Mesh 업데이트됨 (UV2 포함): {meshPath} | {vertexCount}개 정점");
-                    }
-                    else
-                    {
-                        Debug.LogError($"Mesh 업데이트 실패 (UV2): 예상 {vertexCount}개, 실제 {(updatedUV2 != null ? updatedUV2.Length : 0)}개");
-                    }
-
                     EditorUtility.SetDirty(existingMesh);
                 }
                 else
                 {
                     AssetDatabase.CreateAsset(meshCopy, meshPath);
-
-                    // UV2 검증
-                    Vector2[] createdUV2 = meshCopy.uv2;
-                    if (createdUV2 != null && createdUV2.Length == vertexCount)
-                    {
-                        Debug.Log($"Mesh 생성됨 (UV2 포함): {meshPath} | {vertexCount}개 정점");
-                    }
-                    else
-                    {
-                        Debug.LogError($"Mesh 생성 실패 (UV2): 예상 {vertexCount}개, 실제 {(createdUV2 != null ? createdUV2.Length : 0)}개");
-                    }
+                    Debug.Log($"메시 생성됨: {meshPath}");
                 }
 
                 AssetDatabase.SaveAssets();
             }
             catch (System.Exception e)
             {
-                Debug.LogError($"Could not create mesh copy with UV2 data: {e.Message}\n{e.StackTrace}");
+                Debug.LogError($"Could not create mesh copy: {e.Message}\n{e.StackTrace}");
             }
 
             AssetDatabase.SaveAssets();

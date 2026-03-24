@@ -2374,7 +2374,7 @@ GameObject:
   - component: {fileID: 4111328061247126}
   - component: {fileID: 4538318705654580126}
   m_Layer: 23
-  m_Name: Chomper5000VAT
+  m_Name: Chomper300VAT
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2411,7 +2411,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Grobiann.VertexAnimation.VATPlayer
   animationClips:
   - name: Idle
-    vatData: {fileID: 11400000, guid: 07f5679316d910848bd8369374d6f53f, type: 2}
+    vatData: {fileID: 11400000, guid: 19a9777413ffbb34aaa57497782510c8, type: 2}
   defaultClipIndex: 0
   speed: 1
   loop: 1
@@ -3260,7 +3260,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7589324477893274190}
-  m_Mesh: {fileID: 4300000, guid: d0e935597c4a3714a83d9e67bc853f4c, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 4a3e42451dbe3c4408f67c9f1cc66a2f, type: 2}
 --- !u!23 &4189246025982897920
 MeshRenderer:
   m_ObjectHideFlags: 0

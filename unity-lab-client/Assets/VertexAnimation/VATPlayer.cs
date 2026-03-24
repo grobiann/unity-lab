@@ -59,11 +59,14 @@ namespace Grobiann.VertexAnimation
             return;
 
         // 모든 머테리얼(SubMesh)에 VAT 데이터 설정
-        int materialCount = meshRenderer.materials.Length;
+        // sharedMaterials: 원본 머테리얼 참조 (materials 사용 시 인스턴스 복사 생성 → GPU Instancing 파괴)
+        int materialCount = meshRenderer.sharedMaterials.Length;
         for (int i = 0; i < materialCount; i++)
         {
             meshRenderer.GetPropertyBlock(propertyBlock, i);
             propertyBlock.SetTexture("_VATTex", currentVATData.vatTexture);
+            if (currentVATData.normalVATTexture != null)
+                propertyBlock.SetTexture("_NormalVATTex", currentVATData.normalVATTexture);
             propertyBlock.SetVector("_BoundsMin", currentVATData.boundsMin);
             propertyBlock.SetVector("_BoundsMax", currentVATData.boundsMax);
             propertyBlock.SetFloat("_TotalFrames", currentVATData.frameCount);
@@ -93,7 +96,7 @@ namespace Grobiann.VertexAnimation
         }
 
         // 현재 시간을 모든 머테리얼에 전달
-        int materialCount = meshRenderer.materials.Length;
+        int materialCount = meshRenderer.sharedMaterials.Length;
         for (int i = 0; i < materialCount; i++)
         {
             meshRenderer.GetPropertyBlock(propertyBlock, i);
@@ -115,7 +118,7 @@ namespace Grobiann.VertexAnimation
 
         currentClipIndex = clipIndex;
         currentVATData = animationClips[clipIndex].vatData;
-        currentTime = 0f;
+        currentTime = Random.Range(0f, currentVATData.animationDuration);
         UpdateVATProperties();
     }
 

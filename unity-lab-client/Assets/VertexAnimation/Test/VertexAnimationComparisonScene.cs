@@ -29,12 +29,10 @@ namespace Grobiann.VertexAnimation
 
         // 모드 및 성능 측정
         private AnimMode currentMode = AnimMode.BoneAnimation;
-        private Queue<float> fpsWindow = new Queue<float>(60);
+        private Queue<float> fpsWindow = new Queue<float>(600);
         private float minFps = float.MaxValue;
         private float maxFps = 0f;
         private float avgFps = 0f;
-        private float currentFps = 0f;
-        private float frameTimeMs = 0f;
 
         // UI 상태
         private string instanceCountInput = "100";
@@ -48,37 +46,29 @@ namespace Grobiann.VertexAnimation
 
         private void Update()
         {
-            // FPS 측정 (Unscaled로 Time dilation 무시)
-            currentFps = 1f / Time.unscaledDeltaTime;
-            frameTimeMs = Time.unscaledDeltaTime * 1000f;
+            float fps = 1f / Time.unscaledDeltaTime;
 
-            // 슬라이딩 윈도우 (60샘플)
-            fpsWindow.Enqueue(currentFps);
-            if (fpsWindow.Count > 60)
-            {
+            // 슬라이딩 윈도우 (300샘플 = 약 5초)
+            fpsWindow.Enqueue(fps);
+            if (fpsWindow.Count > 300)
                 fpsWindow.Dequeue();
-            }
 
             // Min / Max / Avg 계산
             minFps = float.MaxValue;
             maxFps = 0f;
             avgFps = 0f;
 
-            foreach (var fps in fpsWindow)
+            foreach (var f in fpsWindow)
             {
-                minFps = Mathf.Min(minFps, fps);
-                maxFps = Mathf.Max(maxFps, fps);
-                avgFps += fps;
+                minFps = Mathf.Min(minFps, f);
+                maxFps = Mathf.Max(maxFps, f);
+                avgFps += f;
             }
 
             if (fpsWindow.Count > 0)
-            {
                 avgFps /= fpsWindow.Count;
-            }
             else
-            {
                 minFps = 0f;
-            }
         }
 
         private void OnGUI()
@@ -144,13 +134,7 @@ namespace Grobiann.VertexAnimation
 
             // 성능 지표 표시
             GUILayout.Label($"현재 모드: {currentMode}");
-            GUILayout.Label($"FPS: {currentFps:F1}   Frame: {frameTimeMs:F2}ms");
-            GUILayout.Label($"Min: {minFps:F1}   Max: {maxFps:F1}   Avg: {avgFps:F1}");
-
-            // 메모리
-            long memoryBytes = System.GC.GetTotalMemory(false);
-            float memoryMB = memoryBytes / (1024f * 1024f);
-            GUILayout.Label($"Memory: {memoryMB:F1} MB");
+            GUILayout.Label($"Min: {1000f/maxFps:F2}ms   Max: {1000f/minFps:F2}ms   Avg: {1000f/avgFps:F2}ms");
 
             GUILayout.Space(10);
 

@@ -8,6 +8,7 @@ namespace Grobiann.VertexAnimation
     public class VATData : ScriptableObject
     {
         public Texture2D vatTexture;
+        public Texture2D normalVATTexture;
         public int frameCount;
         public float animationDuration;
         public Vector3 boundsMin;

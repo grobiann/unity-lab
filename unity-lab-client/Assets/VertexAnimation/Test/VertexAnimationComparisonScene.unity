@@ -414,13 +414,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2054646013}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1, z: -10}
+  m_LocalRotation: {x: 0.20697263, y: 0, z: 0, w: 0.97834677}
+  m_LocalPosition: {x: 0, y: 6.19, z: -28.67}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 23.89, y: 0, z: 0}
 --- !u!1 &2124470255
 GameObject:
   m_ObjectHideFlags: 0
@@ -450,11 +450,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c250bbe14e3aa3e40a7689767a94f6f1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Grobiann.VertexAnimation.AnimationComparison
-  boneAnimPrefab: {fileID: 1722084123150156, guid: 580d9755fed894342a4ca07e65f22264,
+  boneAnimPrefab: {fileID: 1722084123150156, guid: 07d34458cad4a744baf2dbdde4676e86,
     type: 3}
-  vatAnimPrefab: {fileID: 1722084123150156, guid: 35a01efd15d2a424885a81ff07e31716,
+  vatAnimPrefab: {fileID: 1722084123150156, guid: 0bb308efa52ce034591a7feab34a0e2a,
     type: 3}
-  instanceCount: 5
+  instanceCount: 1000
   spacing: 1.5
 --- !u!4 &2124470257
 Transform:
@@ -465,7 +465,7 @@ Transform:
   m_GameObject: {fileID: 2124470255}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 21.35051, y: -1.12131, z: 46.10463}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

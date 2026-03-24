@@ -61,7 +61,6 @@
 1. 새 머티리얼 생성
 2. Shader 설정: `VAT > VertexAnimationShader`
 3. `VAT Position Texture` 필드에 베이킹된 EXR 텍스처 할당
-4. (선택) `Main Tex` (알베도), `Color`, `Smoothness`, `Metallic` 조정
 
 ### 3단계: 런타임 설정
 1. 애니메이션 재생할 GameObject 선택 (또는 새로 생성)
@@ -92,8 +91,8 @@
 ## 예제 워크플로우
 
 ```
-1. 3DGameKit의 Ellen 캐릭터 FBX 선택
-2. EllenCombo1 애니메이션으로 VAT 베이킹 (Sample Rate 30)
+1. 3DGameKit의 Chomper 캐릭터 FBX 선택
+2. Chomper_Idle 애니메이션으로 VAT 베이킹 (Sample Rate 30)
 3. 생성된 EXR + VATData 확인
 4. 새 머티리얼에 VATShader + EXR 할당
 5. 씬에 Quad 또는 Plane 생성
@@ -118,5 +117,3 @@
 - AnimationClip이 메시와 호환되는지 확인 (보너 이름 일치 필요)
 
 ---
-
-자세한 기술 정보는 각 스크립트의 주석을 참고하세요.
