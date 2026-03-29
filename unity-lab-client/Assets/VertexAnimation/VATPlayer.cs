@@ -21,6 +21,9 @@ namespace Grobiann.VertexAnimation
     [SerializeField] private float speed = 1.0f;
     [SerializeField] private bool loop = true;
 
+    // VATData별로 공유 Material을 캐싱 — 같은 VATData 인스턴스들이 동일 Material을 참조해야 GPU Instancing 배칭 가능
+    private static readonly Dictionary<VATData, Material> s_sharedMaterials = new Dictionary<VATData, Material>();
+
     private Renderer meshRenderer;
     private MaterialPropertyBlock propertyBlock;
     private float currentTime = 0f;
@@ -58,24 +61,31 @@ namespace Grobiann.VertexAnimation
         if (currentVATData == null || meshRenderer == null)
             return;
 
-        // 모든 머테리얼(SubMesh)에 VAT 데이터 설정
-        // sharedMaterials: 원본 머테리얼 참조 (materials 사용 시 인스턴스 복사 생성 → GPU Instancing 파괴)
-        int materialCount = meshRenderer.sharedMaterials.Length;
-        for (int i = 0; i < materialCount; i++)
+        // VATData별로 공유 Material을 가져오거나 새로 생성
+        // 텍스처/바운드 등 공통 데이터는 sharedMaterial에 직접 설정 → 같은 VATData를 쓰는 인스턴스들이 동일 Material을 공유
+        // MPB에 텍스처를 넣으면 per-instance로 인식돼 GPU Instancing 배칭이 깨지므로 이 방식 사용
+        if (!s_sharedMaterials.TryGetValue(currentVATData, out Material sharedMat))
         {
-            meshRenderer.GetPropertyBlock(propertyBlock, i);
-            propertyBlock.SetTexture("_VATTex", currentVATData.vatTexture);
+            sharedMat = new Material(meshRenderer.sharedMaterial);
+            sharedMat.SetTexture("_VATTex", currentVATData.vatTexture);
             if (currentVATData.normalVATTexture != null)
-                propertyBlock.SetTexture("_NormalVATTex", currentVATData.normalVATTexture);
-            propertyBlock.SetVector("_BoundsMin", currentVATData.boundsMin);
-            propertyBlock.SetVector("_BoundsMax", currentVATData.boundsMax);
-            propertyBlock.SetFloat("_TotalFrames", currentVATData.frameCount);
-            propertyBlock.SetFloat("_VertexCount", currentVATData.vertexCount);
-            propertyBlock.SetFloat("_AnimationDuration", currentVATData.animationDuration);
-            propertyBlock.SetFloat("_TextureHeight", currentVATData.textureHeight);
-            propertyBlock.SetFloat("_TextureWidth", currentVATData.textureWidth);
-            meshRenderer.SetPropertyBlock(propertyBlock, i);
+                sharedMat.SetTexture("_NormalVATTex", currentVATData.normalVATTexture);
+            sharedMat.SetVector("_BoundsMin", currentVATData.boundsMin);
+            sharedMat.SetVector("_BoundsMax", currentVATData.boundsMax);
+            sharedMat.SetFloat("_TotalFrames", currentVATData.frameCount);
+            sharedMat.SetFloat("_VertexCount", currentVATData.vertexCount);
+            sharedMat.SetFloat("_AnimationDuration", currentVATData.animationDuration);
+            sharedMat.SetFloat("_TextureHeight", currentVATData.textureHeight);
+            sharedMat.SetFloat("_TextureWidth", currentVATData.textureWidth);
+            s_sharedMaterials[currentVATData] = sharedMat;
         }
+
+        // 모든 SubMesh에 동일한 공유 Material 적용
+        int materialCount = meshRenderer.sharedMaterials.Length;
+        var mats = new Material[materialCount];
+        for (int i = 0; i < materialCount; i++)
+            mats[i] = sharedMat;
+        meshRenderer.sharedMaterials = mats;
     }
 
     private void Update()
@@ -95,14 +105,10 @@ namespace Grobiann.VertexAnimation
             currentTime = currentVATData.animationDuration;
         }
 
-        // 현재 시간을 모든 머테리얼에 전달
-        int materialCount = meshRenderer.sharedMaterials.Length;
-        for (int i = 0; i < materialCount; i++)
-        {
-            meshRenderer.GetPropertyBlock(propertyBlock, i);
-            propertyBlock.SetFloat("_CurrentTime", currentTime);
-            meshRenderer.SetPropertyBlock(propertyBlock, i);
-        }
+        // _CurrentTime만 MPB로 per-instance 전달 (셰이더에서 UNITY_DEFINE_INSTANCED_PROP으로 선언됨)
+        meshRenderer.GetPropertyBlock(propertyBlock);
+        propertyBlock.SetFloat("_CurrentTime", currentTime);
+        meshRenderer.SetPropertyBlock(propertyBlock);
     }
 
     /// <summary>
